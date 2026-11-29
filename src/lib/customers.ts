@@ -26,6 +26,7 @@ export interface CustomerBookingRow {
   booking_source: string | null;
   ota_platform: string | null;
   coupon_code: string | null;
+  heard_from?: string | null;
   is_private: boolean | null;
   packages: { name: string | null } | null;
   agencies: { company_name: string | null } | null;
@@ -74,6 +75,7 @@ export interface Customer {
   spent: number;             // ฿, bookings that were not cancelled
   workshops: string[];
   leadSource: string;        // landing-page source, if they signed up
+  heardFrom: string;         // booking form "How did you hear about us?" (latest answer)
   leadCode: string;          // personal code they got from a landing page
   leadCodeUsed: boolean;
   marketingOk: boolean;      // ticked the marketing box on a landing page
@@ -114,7 +116,7 @@ export function buildCustomers(bookings: CustomerBookingRow[], leads: CustomerLe
   const blank = (key: string): Customer => ({
     key, name: '', email: '', phone: '', country: '', channels: [], partner: '',
     firstSeen: '', lastActivity: '', bookings: 0, cameCount: 0, upcoming: 0, cancelled: 0,
-    guests: 0, spent: 0, workshops: [], leadSource: '', leadCode: '', leadCodeUsed: false,
+    guests: 0, spent: 0, workshops: [], heardFrom: '', leadSource: '', leadCode: '', leadCodeUsed: false,
     marketingOk: false, type: 'lead', visits: [],
   });
 
@@ -153,6 +155,7 @@ export function buildCustomers(bookings: CustomerBookingRow[], leads: CustomerLe
     c.visits.push({ ref: b.booking_ref || '', date: b.slot_date, workshop, guests, price, state, channel, code: b.coupon_code });
 
     addUnique(c.channels, channel);
+    if (b.heard_from) c.heardFrom = HEARD_FROM_LABELS[b.heard_from] || b.heard_from;
     const partner = b.coupons?.partners?.name;
     if (partner) c.partner = partner;
     c.firstSeen = minDate(c.firstSeen, b.created_at.slice(0, 10));
@@ -197,14 +200,20 @@ export function buildCustomers(bookings: CustomerBookingRow[], leads: CustomerLe
   return [...byKey.values()].sort((a, b) => b.lastActivity.localeCompare(a.lastActivity));
 }
 
+export const HEARD_FROM_LABELS: Record<string, string> = {
+  google: 'Google search', maps: 'Google Maps', ai: 'ChatGPT / AI', instagram: 'Instagram', tiktok: 'TikTok',
+  facebook: 'Facebook', rednote: 'RedNote', youtube: 'YouTube', friend: 'Friend / family', hotel: 'Hotel / guesthouse',
+  walk_by: 'Walked past', agency: 'Travel agency / tour desk', other: 'Other',
+};
+
 export function customersToCsv(rows: Customer[]): string {
   const head = ['Name', 'Email', 'Phone', 'Country', 'Type', 'Channels', 'Partner', 'First seen', 'Last activity',
-    'Bookings', 'Came', 'Upcoming', 'Cancelled', 'Guests', 'Total THB', 'Workshops', 'Sign-up source', 'Sign-up code', 'Code used', 'Marketing OK'];
+    'Bookings', 'Came', 'Upcoming', 'Cancelled', 'Guests', 'Total THB', 'Workshops', 'Heard from', 'Sign-up source', 'Sign-up code', 'Code used', 'Marketing OK'];
   const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const lines = rows.map((c) => [
     c.name, c.email, c.phone, c.country, c.type, c.channels.join(' | '), c.partner, c.firstSeen, c.lastActivity,
     c.bookings, c.cameCount, c.upcoming, c.cancelled, c.guests, c.spent, c.workshops.join(' | '),
-    c.leadSource, c.leadCode, c.leadCode ? (c.leadCodeUsed ? 'yes' : 'no') : '', c.marketingOk ? 'yes' : 'no',
+    c.heardFrom, c.leadSource, c.leadCode, c.leadCode ? (c.leadCodeUsed ? 'yes' : 'no') : '', c.marketingOk ? 'yes' : 'no',
   ].map(q).join(','));
   return [head.map(q).join(','), ...lines].join('\n');
 }

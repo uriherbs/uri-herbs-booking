@@ -203,6 +203,25 @@ throw { code: 'VALIDATION_ERROR', message: errors.join('. ') } as any;  }
 
 
 // ────────────────────────────────────────────────────────────
+// 3b. "HOW DID YOU HEAR ABOUT US?" (optional, owner 2026-11-29)
+// ────────────────────────────────────────────────────────────
+// Saved right after create_booking(). Never blocks or breaks the booking:
+// any error is swallowed. The server only accepts it once, on a fresh
+// booking, with both the ref and the id.
+export async function setHeardFrom(bookingRef: string, bookingId: string, heardFrom: string): Promise<void> {
+  try {
+    await supabase.rpc('set_booking_heard_from', {
+      p_booking_ref: bookingRef,
+      p_booking_id: bookingId,
+      p_heard_from: heardFrom,
+    });
+  } catch {
+    /* optional field: ignore */
+  }
+}
+
+
+// ────────────────────────────────────────────────────────────
 // 4a. APPLY / REMOVE A COUPON  (Payment step)
 // ────────────────────────────────────────────────────────────
 // The booking already exists as pending_payment; apply_coupon()
