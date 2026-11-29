@@ -32,7 +32,7 @@ const fmtDate = (d: string) =>
 const baht = (n: number) => `฿${n.toLocaleString('en-US')}`;
 
 const BOOKING_COLS =
-  'id, booking_ref, slot_date, created_at, num_participants, customer_name, customer_email, customer_phone, total_price_thb, status, attendance_status, booking_source, ota_platform, coupon_code, is_private, packages(name), agencies(company_name), coupons(partners(name))';
+  'id, booking_ref, slot_date, created_at, num_participants, customer_name, customer_email, customer_phone, total_price_thb, status, attendance_status, booking_source, ota_platform, coupon_code, heard_from, is_private, packages(name), agencies(company_name), coupons(partners(name))';
 const LEAD_COLS = 'id, created_at, name, email, phone, country, source, landing, coupon_code, consent_marketing';
 
 async function fetchAll<T>(table: string, cols: string): Promise<T[]> {
@@ -102,6 +102,13 @@ export default function CustomersPage() {
     spent: shown.reduce((n, c) => n + c.spent, 0),
   }), [shown]);
 
+  // "How did you hear about us?" answers among the customers shown.
+  const heard = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const c of shown) if (c.heardFrom) m.set(c.heardFrom, (m.get(c.heardFrom) || 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  }, [shown]);
+
   function download() {
     const blob = new Blob(['﻿' + customersToCsv(shown)], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
@@ -129,6 +136,13 @@ export default function CustomersPage() {
         <Stat value={totals.repeat} label="Booked more than once" />
         <Stat value={baht(totals.spent)} label="Total booked" />
       </div>
+
+      {heard.length > 0 && (
+        <div style={{ background: C.white, borderRadius: 12, padding: '10px 12px', marginBottom: 14, fontSize: 13.5 }}>
+          <strong>How they found us:</strong>{' '}
+          {heard.map(([k, n]) => `${k} ${n}`).join(' · ')}
+        </div>
+      )}
 
       <input
         aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)}
@@ -201,6 +215,7 @@ export default function CustomersPage() {
               {isOpen && (
                 <div style={{ borderTop: `1px solid ${C.sand}`, padding: '10px 14px 14px', fontSize: 13 }}>
                   {c.workshops.length > 0 && <div style={{ marginBottom: 8 }}><strong>Workshops:</strong> {c.workshops.join(', ')}</div>}
+                  {c.heardFrom && <div style={{ marginBottom: 8 }}><strong>Heard about us from:</strong> {c.heardFrom}</div>}
                   {c.leadSource && <div style={{ marginBottom: 8 }}><strong>Signed up from:</strong> {c.leadSource}{c.leadCode ? ` · code ${c.leadCode}` : ''}{c.marketingOk ? ' · OK to email offers' : ''}</div>}
                   {c.visits.length === 0 && <div style={{ color: C.barkLight }}>No bookings yet.</div>}
                   {c.visits.map((v, i) => (

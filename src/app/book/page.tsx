@@ -3,7 +3,7 @@
 import { useRef, useState, useMemo, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getPackages, confirmPayLaterBooking, cancelBooking, applyCoupon } from "@/lib/booking-service";
+import { getPackages, confirmPayLaterBooking, cancelBooking, applyCoupon, setHeardFrom } from "@/lib/booking-service";
 import { promoFor, promoPrice, promoUntilLabel } from "@/lib/promotions";
 import { useAvailableSlots, useCalendarAvailability, useCreateBooking } from "@/lib/hooks";
 import { StripeCardForm } from "@/components/payments/StripeCardForm";
@@ -110,6 +110,24 @@ const PACKAGE_META = {
 };
 
 const CATEGORY_FALLBACK = { category: "single", icon: "🌿", tagline: "", takeaway: "", accent: "#6B8F71" };
+
+// "How did you hear about us?" — values match the bookings_heard_from_check
+// constraint and set_booking_heard_from() in the database.
+const HEARD_FROM_OPTIONS = [
+  { value: "google", label: "Google search" },
+  { value: "maps", label: "Google Maps" },
+  { value: "ai", label: "ChatGPT / AI assistant" },
+  { value: "instagram", label: "Instagram" },
+  { value: "tiktok", label: "TikTok" },
+  { value: "facebook", label: "Facebook" },
+  { value: "rednote", label: "RedNote / Xiaohongshu" },
+  { value: "youtube", label: "YouTube" },
+  { value: "friend", label: "Friend or family" },
+  { value: "hotel", label: "Hotel / guesthouse" },
+  { value: "walk_by", label: "Walked past the shop" },
+  { value: "agency", label: "Travel agency / tour desk" },
+  { value: "other", label: "Other" },
+];
 
 const COUNTRY_CODES = [
   { code: "+66", flag: "🇹🇭", name: "Thailand" },
@@ -1240,6 +1258,20 @@ function CustomerStep({ form, onChange, errors, isPrivate = false }) {
         </div>
 
         <div>
+          <label style={labelStyle}>How did you hear about us? <span style={{ fontWeight: 400, color: C.barkLight }}>(optional)</span></label>
+          <select
+            value={form.heardFrom}
+            onChange={e => onChange("heardFrom", e.target.value)}
+            style={{ ...inputStyle(false), cursor: "pointer" }}
+          >
+            <option value="">Choose one…</option>
+            {HEARD_FROM_OPTIONS.map(o => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+        </div>
+
+        <div>
           <label style={labelStyle}>{isPrivate ? "Allergies & Special Requests" : "Special Requests"}</label>
           <textarea
             placeholder={isPrivate ? "Any food allergies? (we serve welcome tea & chia pudding) · special occasions..." : "Allergies, dietary needs, special occasions..."}
@@ -1863,7 +1895,7 @@ export default function BookingFlow() {
   const [isPrivate, setIsPrivate] = useState(false);
   const [selectedDate, setSelectedDate] = useState(null);
   const [selectedTime, setSelectedTime] = useState(null);
-  const [form, setForm] = useState({ name: "", email: "", phone: "", phoneCountryCode: "+66", notes: "" });
+  const [form, setForm] = useState({ name: "", email: "", phone: "", phoneCountryCode: "+66", notes: "", heardFrom: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [paymentMethod, setPaymentMethod] = useState<"stripe" | "paypal" | "later" | null>(null);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
@@ -2001,7 +2033,7 @@ export default function BookingFlow() {
       // 'pending_payment'; it only becomes 'confirmed' once payment is
       // verified server-side (or Pay Later is explicitly chosen below).
       try {
-        await submit({
+        const created = await submit({
           package_slug: pkg.slug,
           date: selectedDate,
           start_time: selectedTime,
@@ -2019,6 +2051,9 @@ export default function BookingFlow() {
           // ("Family group — 1 child (age 14)"). Add a real field here if/when
           // this needs to be structured data instead of a note staff read manually.
         });
+        if (form.heardFrom && created?.booking_id) {
+          void setHeardFrom(created.booking_ref, created.booking_id, form.heardFrom);
+        }
       } catch (err: any) {
         // Common case: someone else took the last spot while this person
         // was filling out the form (CAPACITY_FULL) — they need to go back
@@ -2098,7 +2133,7 @@ export default function BookingFlow() {
   const handleReset = () => {
     setStep(0); setSelectedPkg(null); setParticipants(1); setIsPrivate(false);
     setSelectedDate(null); setSelectedTime(null);
-    setForm({ name: "", email: "", phone: "", phoneCountryCode: "+66", notes: "" });
+    setForm({ name: "", email: "", phone: "", phoneCountryCode: "+66", notes: "", heardFrom: "" });
     setErrors({}); setPaymentMethod(null); setAgreedToTerms(false); setConfirmingPayLater(false); resetBooking();
     window.scrollTo?.({ top: 0, behavior: "smooth" });
   };
