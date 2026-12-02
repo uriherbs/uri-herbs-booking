@@ -15,7 +15,7 @@
 // ============================================================
 
 export const SHOP_NAME = 'Uri Herbs Workshop';
-const SHOP_ADDRESS = '44, 3 Si Phum Soi 9, Tambon Si Phum, Chiang Mai Old City, Thailand';
+const SHOP_ADDRESS = '44/3 Si Phum Soi 9, Tambon Si Phum, Chiang Mai Old City, Thailand';
 // Coordinate + Place ID pattern (matches src/app/contact/page.tsx and
 // src/app/book/page.tsx) — a free-text query like the old
 // `?q=Uri+Herbs+Workshop+...` link used to geocode to a neighboring

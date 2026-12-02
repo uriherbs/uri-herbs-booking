@@ -16,7 +16,7 @@ export const CONTRACT_VERSION = '2026-10d';
 export const BUSINESS = {
   name: 'Uri Herbs Workshop',
   legal: 'ZIGI Co.',
-  address: '44, 3 Si Phum Soi 9, Tambon Si Phum, Mueang Chiang Mai, Chiang Mai 50200, Thailand',
+  address: '44/3 Si Phum Soi 9, Tambon Si Phum, Mueang Chiang Mai, Chiang Mai 50200, Thailand',
   email: 'uherbhouse@gmail.com',
   phone: '+66 64 334 9890',
 };

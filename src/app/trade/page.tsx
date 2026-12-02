@@ -501,7 +501,7 @@ export default function TradePage() {
           </a>
         </div>
         <div style={{ fontSize: 12.5, color: C.barkLight, lineHeight: 1.7 }}>
-          Uri Herbs Workshop &middot; 44, 3 Si Phum Soi 9, Chiang Mai Old City<br />
+          Uri Herbs Workshop &middot; 44/3 Si Phum Soi 9, Chiang Mai Old City<br />
           uherbhouse@gmail.com &middot; +66 64 334 9890
         </div>
       </div>
