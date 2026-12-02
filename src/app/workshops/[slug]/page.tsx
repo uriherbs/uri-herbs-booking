@@ -34,6 +34,8 @@ import { PillButton } from '@/components/PillButton';
 import { C, FONT_DISPLAY, FONT_BODY, FONT_IMPORT } from '@/lib/theme';
 import PromoBanner from '@/components/PromoBanner';
 import { promoFor, promoPrice } from '@/lib/promotions';
+import { workshopSeo } from '@/lib/workshop-seo';
+import { ReviewsSection } from '@/components/home/ReviewsSection';
 
 const ArrowLeftSVG = () => (
   <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -48,9 +50,10 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   // brand isn't repeated here. "Workshop in Chiang Mai" is what people
   // actually search for.
   const name = /workshop|class|mastery/i.test(w.name) ? w.name : `${w.name} Workshop`;
+  const seo = workshopSeo(w.slug);
   return {
-    title: `${name} in Chiang Mai`,
-    description: w.intro_paragraph || w.description || undefined,
+    title: seo ? { absolute: seo.title } : `${name} in Chiang Mai`,
+    description: seo?.description || w.intro_paragraph || w.description || undefined,
     alternates: { canonical: `/workshops/${w.slug}` },
   };
 }
@@ -65,6 +68,29 @@ export default async function WorkshopPage({ params }: { params: { slug: string 
   const heroVideo = parseVideoUrl(w.hero_video_url);
   // Website promotion on this workshop's single package (lib/promotions).
   const promo = promoFor(w.package_slug);
+  // Facts row, FAQs, related workshops and structured data (lib/workshop-seo).
+  const seo = workshopSeo(w.slug);
+  const jsonLd = seo
+    ? [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: seo.faqs.map((f) => ({
+            '@type': 'Question',
+            name: f.q,
+            acceptedAnswer: { '@type': 'Answer', text: f.a },
+          })),
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.uriherbs.com/' },
+            { '@type': 'ListItem', position: 2, name: w.name, item: `https://www.uriherbs.com/workshops/${w.slug}` },
+          ],
+        },
+      ]
+    : null;
 
   return (
     <div style={{ background: C.parchment, minHeight: '100vh' }}>
@@ -79,10 +105,22 @@ export default async function WorkshopPage({ params }: { params: { slug: string 
               .wblock.rev .wblock-img { order: 2; }
             }
             .gallery-item { border-radius: 14px; overflow: hidden; aspect-ratio: 1; }
+            .wfacts { margin: 20px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+            .wfacts > div { background: ${C.white}; border: 1px solid ${C.sand}; border-radius: 14px; padding: 10px 14px; }
+            .wfacts dt { font-family: ${FONT_BODY}; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: ${C.sageDark}; }
+            .wfacts dd { margin: 3px 0 0; font-family: ${FONT_BODY}; font-size: 14.5px; color: ${C.forest}; }
+            .wfaq { background: ${C.white}; border: 1px solid ${C.sand}; border-radius: 14px; padding: 14px 18px; margin-bottom: 10px; }
+            .wfaq summary { cursor: pointer; font-family: ${FONT_BODY}; font-weight: 700; font-size: 15.5px; color: ${C.forest}; }
+            .wfaq p { margin: 10px 0 0; font-family: ${FONT_BODY}; font-size: 15px; line-height: 1.7; color: ${C.bark}; }
+            .wrel { display: grid; gap: 4px; background: ${C.sageLight}; border-radius: 14px; padding: 14px 16px; text-decoration: none; font-family: ${FONT_BODY}; color: ${C.forest}; }
+            .wrel span { font-size: 14px; color: ${C.bark}; }
           `,
         }}
       />
 
+      {jsonLd && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      )}
       <SiteHeader />
       {promo && <PromoBanner slug={w.package_slug ?? undefined} />}
 
@@ -117,6 +155,16 @@ export default async function WorkshopPage({ params }: { params: { slug: string 
           )}
         </div>
 
+        {seo && (
+          <dl className="wfacts">
+            {seo.facts.map((f) => (
+              <div key={f.label}>
+                <dt>{f.label}</dt>
+                <dd>{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         <div style={{ marginTop: 32, display: 'flex', justifyContent: 'center' }}>
           {/* Real hero_image_url from the DB when this workshop has
               one; an AI-generated placeholder (see
@@ -240,6 +288,34 @@ export default async function WorkshopPage({ params }: { params: { slug: string 
           </div>
         )}
 
+        {seo && (
+          <section style={{ marginTop: 48 }} aria-labelledby="faq-h">
+            <h2 id="faq-h" style={{ margin: '0 0 14px', fontFamily: FONT_DISPLAY, fontWeight: 700, fontSize: 26, color: C.forest }}>
+              Questions guests ask
+            </h2>
+            {seo.faqs.map((f) => (
+              <details key={f.q} className="wfaq">
+                <summary>{f.q}</summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
+          </section>
+        )}
+        {seo && seo.related.length > 0 && (
+          <section style={{ marginTop: 40 }}>
+            <h2 style={{ margin: '0 0 14px', fontFamily: FONT_DISPLAY, fontWeight: 700, fontSize: 22, color: C.forest }}>
+              Make it a combo
+            </h2>
+            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+              {seo.related.map((r) => (
+                <Link key={r.slug} href={`/workshops/${r.slug}`} className="wrel">
+                  <strong>{r.name}</strong>
+                  <span>{r.why}</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
         <div
           style={{
             marginTop: 48,
@@ -280,6 +356,7 @@ export default async function WorkshopPage({ params }: { params: { slug: string 
           </PillButton>
         </div>
       </main>
+      {seo && <ReviewsSection compact />}
       <SiteFooter />
     </div>
   );
