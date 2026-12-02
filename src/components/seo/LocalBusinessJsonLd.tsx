@@ -16,11 +16,22 @@ function businessData() {
   const p = listPrices();
   return {
   '@context': 'https://schema.org',
-  '@type': 'LocalBusiness',
+  // TouristAttraction tells search/AI that this is a visitor experience
+  // (hands-on workshop), not a shop or pharmacy.
+  '@type': ['LocalBusiness', 'TouristAttraction'],
   '@id': `${SITE_URL}/#business`,
   name: 'Uri Herbs Workshop',
   description:
-    'Hands-on Thai herbal workshops in Chiang Mai Old City: herbal tea blending, Ya Dom herbal inhaler, herbal massage (compress) ball, natural skincare and aromatherapy.',
+    'Hands-on Thai herbal workshops in Chiang Mai Old City. Learn about local Thai herbs and how they are traditionally used, make your own herbal tea, Ya Dom herbal inhaler, herbal massage (compress) ball or natural skincare, and take home what you make.',
+  touristType: ['Travelers', 'Couples', 'Families', 'Groups'],
+  isAccessibleForFree: false,
+  // Shop and workshops open every day (owner, 2 Dec 2026).
+  openingHoursSpecification: [{
+    '@type': 'OpeningHoursSpecification',
+    dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+    opens: '09:00',
+    closes: '17:00',
+  }],
   url: SITE_URL,
   logo: `${SITE_URL}/icon-512.png`,
   image: [`${SITE_URL}/og-image.jpg`, `${SITE_URL}/hero-wide.jpg`],
@@ -45,6 +56,8 @@ function businessData() {
     'https://www.youtube.com/@UriHerbsWorkshop',
     'https://www.tripadvisor.com/Attraction_Review-g25330083-d33879747-Reviews-Uri_Herbs_Workshop-Chang_Moi_Chiang_Mai.html',
     'https://www.getyourguide.com/uri-herbs-workshop-s647905/',
+    'https://www.klook.com/activity/191789-diy-thai-wellness-herbal-tea-thai-yadom-inhaler-workshop/',
+    'https://www.kkday.com/en/product/579157',
   ],
   makesOffer: [
     { name: 'Herbal Tea Blending Workshop (1 hour)', price: p.single, url: `${SITE_URL}/workshops/tea-blending` },
