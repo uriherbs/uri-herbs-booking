@@ -49,7 +49,7 @@ export const SHOP_NAME = 'Uri Herbs Workshop';
 export const COMPANY_LEGAL_NAME = 'ZIGI Co., Ltd.';
 export const SHOP_EMAIL = 'uherbhouse@gmail.com';
 export const SHOP_PHONE = '+66 64 334 9890';
-export const SHOP_ADDRESS = '44, 3 Si Phum Soi 9, Old City, Tambon Si Phum, Mueang, Chiang Mai 50200, Thailand';
+export const SHOP_ADDRESS = '44/3 Si Phum Soi 9, Old City, Tambon Si Phum, Mueang, Chiang Mai 50200, Thailand';
 
 const EFFECTIVE_DATE = 'September 25, 2026';
 

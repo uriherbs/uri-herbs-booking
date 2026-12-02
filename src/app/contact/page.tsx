@@ -28,7 +28,7 @@ const C = {
   coralLight: '#FCEAE6',
 };
 
-const SHOP_ADDRESS = '44, 3 Si Phum Soi 9, Tambon Si Phum, Mueang, Chiang Mai 50200';
+const SHOP_ADDRESS = '44/3 Si Phum Soi 9, Tambon Si Phum, Mueang, Chiang Mai 50200';
 const SHOP_PHONE_DISPLAY = '+66 64 334 9890';
 const SHOP_PHONE_TEL = '+66643349890';
 const SHOP_EMAIL = 'uherbhouse@gmail.com';
