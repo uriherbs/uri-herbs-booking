@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
   const db = getServiceClient();
 
   // Audit trail, best-effort. Stores the RE-FETCHED charge, not the
-  // webhook body. (Needs 'omise' in payment_events_provider_check —
+  // webhook body. (Uses 'omise' in payment_events_provider_check —
   // see supabase/migrations/20261204_payment_events_omise.sql.)
   if (typeof event?.id === 'string') {
     const { error } = await db.from('payment_events').insert({
