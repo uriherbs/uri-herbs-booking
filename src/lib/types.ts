@@ -13,7 +13,7 @@ export type CalendarType = 'herbal' | 'aromatherapy';
 // scheduled DB job.
 export type BookingStatus = 'pending_payment' | 'confirmed' | 'cancelled' | 'no_show' | 'completed';
 
-export type PaymentMethod = 'stripe' | 'paypal' | 'later';
+export type PaymentMethod = 'stripe' | 'paypal' | 'omise_promptpay' | 'later';
 
 // ── API Response Types ──
 

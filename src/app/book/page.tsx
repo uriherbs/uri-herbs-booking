@@ -8,6 +8,7 @@ import { promoFor, promoPrice, promoUntilLabel } from "@/lib/promotions";
 import { useAvailableSlots, useCalendarAvailability, useCreateBooking } from "@/lib/hooks";
 import { StripeCardForm } from "@/components/payments/StripeCardForm";
 import { PayPalCheckoutButtons } from "@/components/payments/PayPalCheckoutButtons";
+import { OmiseQrPayment } from "@/components/payments/OmiseQrPayment";
 import { PaymentLoadingBox } from "@/components/payments/PaymentStatusBoxes";
 import LegalModal from "@/components/legal/LegalModal";
 import { legalDocs } from "@/lib/legal-content";
@@ -1332,6 +1333,12 @@ const PAYMENT_METHODS = [
     description: "Pay with your PayPal balance or a linked card. Full amount charged now.",
   },
   {
+    key: "promptpay" as const,
+    label: "PromptPay",
+    sublabel: "Thai QR",
+    description: "Scan a QR code with any Thai banking app. Full amount paid now.",
+  },
+  {
     key: "later" as const,
     label: "Pay Later",
     sublabel: "",
@@ -1345,7 +1352,17 @@ const PAYMENT_METHODS = [
 // until live REST credentials are in place — set
 // NEXT_PUBLIC_PAYPAL_ENABLED=true in Vercel (and redeploy) to show it.
 const PAYPAL_ENABLED = process.env.NEXT_PUBLIC_PAYPAL_ENABLED === "true";
-const VISIBLE_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => PAYPAL_ENABLED || m.key !== "paypal");
+// PromptPay (Omise) only shows where the Omise keys exist — today only
+// Vercel's Preview environment (Omise TEST mode), so Production doesn't
+// show it until live keys are added there.
+const OMISE_ENABLED = !!process.env.NEXT_PUBLIC_OMISE_PUBLIC_KEY;
+const VISIBLE_PAYMENT_METHODS = PAYMENT_METHODS.filter(m =>
+  (PAYPAL_ENABLED || m.key !== "paypal") && (OMISE_ENABLED || m.key !== "promptpay")
+);
+// Methods that finish payment inline with their own widget (not the
+// sticky "Confirm Booking" button).
+type PayMethodKey = "stripe" | "paypal" | "promptpay" | "later";
+const isOnlineMethod = (m: string | null | undefined) => m === "stripe" || m === "paypal" || m === "promptpay";
 
 // TODO(design): generic placeholder marks, not the real Stripe/PayPal
 // brand assets — swap for their official logo kits before launch
@@ -1371,8 +1388,15 @@ const CashSVG = ({ color = C.barkLight }) => (
   </svg>
 );
 
+const QrSVG = ({ color = C.barkLight }) => (
+  <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.6">
+    <rect x="2" y="2" width="8" height="8" rx="1" /><rect x="14" y="2" width="8" height="8" rx="1" />
+    <rect x="2" y="14" width="8" height="8" rx="1" /><path d="M14 14h3v3h-3zM20 14v2M14 20h2M19 19h3v3" />
+  </svg>
+);
+
 const PAYMENT_ICONS: Record<string, (props: { color?: string }) => JSX.Element> = {
-  stripe: CardSVG, paypal: WalletSVG, later: CashSVG,
+  stripe: CardSVG, paypal: WalletSVG, promptpay: QrSVG, later: CashSVG,
 };
 
 // ── Coupon box (owner request 2026-10-01) ─────────────────────
@@ -1433,7 +1457,7 @@ function CouponBox({ booking, onApply, autoCode = null }) {
         </div>
         {booking.coupon_prepay_only && booking.total_price_thb > 0 && (
           <div style={{ marginTop: 6, fontSize: 12, color: C.gold }}>
-            This coupon is valid with online payment (card / PayPal) only.
+            This coupon is valid with online payment only.
           </div>
         )}
       </div>
@@ -1533,7 +1557,7 @@ function PaymentStep({ paymentMethod, onSelectMethod, agreedToTerms, onToggleTer
                 }}>
                   {opt.description}
                 </span>
-                {opt.key !== "later" && (
+                {(opt.key === "stripe" || opt.key === "paypal") && (
                   <span style={{
                     display: "block", marginTop: 4,
                     fontFamily: "'DM Sans'", fontSize: 11, color: C.barkLight, opacity: 0.8,
@@ -1631,10 +1655,17 @@ function PaymentStep({ paymentMethod, onSelectMethod, agreedToTerms, onToggleTer
           neither uses the generic sticky "Confirm Booking" CTA below
           (that one only drives the Pay Later path). Gated on the
           terms checkbox above so nothing can be paid before agreeing. */}
-      {(paymentMethod === "stripe" || paymentMethod === "paypal") && (
+      {isOnlineMethod(paymentMethod) && (
         agreedToTerms ? (
           booking ? (
-            paymentMethod === "stripe" ? (
+            paymentMethod === "promptpay" ? (
+              <OmiseQrPayment
+                key={`promptpay-${booking.total_price_thb}`}
+                bookingId={booking.booking_id}
+                amountLabel={amountLabel}
+                onSuccess={onOnlinePaymentSuccess}
+              />
+            ) : paymentMethod === "stripe" ? (
               <StripeCardForm
                 key={`stripe-${booking.total_price_thb}`}
                 bookingId={booking.booking_id}
@@ -1679,7 +1710,7 @@ function PaymentStep({ paymentMethod, onSelectMethod, agreedToTerms, onToggleTer
 const trackedBookingRefs = new Set<string>();
 
 function ConfirmationStep({ pkg, result, form, onReset, paymentMethod }) {
-  const paidOnline = paymentMethod === "stripe" || paymentMethod === "paypal";
+  const paidOnline = isOnlineMethod(paymentMethod);
   useEffect(() => {
     const ref = result?.booking_ref;
     const gtag = (window as any).gtag;
@@ -1897,7 +1928,7 @@ export default function BookingFlow() {
   const [selectedTime, setSelectedTime] = useState(null);
   const [form, setForm] = useState({ name: "", email: "", phone: "", phoneCountryCode: "+66", notes: "", heardFrom: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [paymentMethod, setPaymentMethod] = useState<"stripe" | "paypal" | "later" | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PayMethodKey | null>(null);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [confirmingPayLater, setConfirmingPayLater] = useState(false);
 
@@ -2000,7 +2031,7 @@ export default function BookingFlow() {
     setErrors(e => ({ ...e, submit: null }));
   }, [result?.booking_ref, patchResult]);
 
-  const handleSelectPaymentMethod = useCallback((method: "stripe" | "paypal" | "later") => {
+  const handleSelectPaymentMethod = useCallback((method: PayMethodKey) => {
     setPaymentMethod(method);
     setErrors(e => ({ ...e, payment: null, submit: null }));
   }, []);
@@ -2322,7 +2353,7 @@ export default function BookingFlow() {
       {/* Sticky bottom CTA — hidden once Stripe/PayPal is picked at the
           Payment step, since those complete via their own embedded
           widget instead of this generic button. */}
-      {step < 4 && !(step === 3 && (paymentMethod === "stripe" || paymentMethod === "paypal")) && (
+      {step < 4 && !(step === 3 && isOnlineMethod(paymentMethod)) && (
         <div style={{
           position: "fixed", bottom: 0, left: "50%", transform: "translateX(-50%)",
           width: "100%", maxWidth: 480,

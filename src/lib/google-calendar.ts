@@ -20,6 +20,7 @@
 // ============================================================
 
 import crypto from 'crypto';
+import { isPaidOnline, paymentMethodLabel } from '@/lib/payment-methods';
 
 const TZ = 'Asia/Bangkok';
 const API = 'https://www.googleapis.com/calendar/v3';
@@ -85,7 +86,7 @@ function buildEvent(b: any) {
   const guests = `${b.num_participants} guest${b.num_participants === 1 ? '' : 's'}`;
   const unpaid = b.payment_status !== 'paid';
   const amount = `฿${Number(b.total_price_thb).toLocaleString()}`;
-  const paidVia = b.payment_method === 'stripe' ? ' (card)' : b.payment_method === 'paypal' ? ' (PayPal)' : b.payment_method === 'transfer' ? ' (bank transfer)' : '';
+  const paidVia = (b.payment_method === 'transfer' || isPaidOnline(b.payment_method)) ? ` (${paymentMethodLabel(b.payment_method)})` : '';
   // Agency booking: the AGENCY pays the shop (online / bank transfer) —
   // staff must not collect money from the guests.
   const ag = b.agency_id ? (Array.isArray(b.agencies) ? b.agencies[0] : b.agencies) : null;

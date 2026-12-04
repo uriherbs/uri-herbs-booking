@@ -14,6 +14,8 @@
 // who default to WhatsApp.
 // ============================================================
 
+import { isPaidOnline, isOmiseMethod, paymentMethodLabel, paymentProviderName } from '@/lib/payment-methods';
+
 export const SHOP_NAME = 'Uri Herbs Workshop';
 const SHOP_ADDRESS = '44/3 Si Phum Soi 9, Tambon Si Phum, Chiang Mai Old City, Thailand';
 // Coordinate + Place ID pattern (matches src/app/contact/page.tsx and
@@ -415,6 +417,7 @@ function ownerPaymentLabel(method: string): string {
   if (method === 'later') return 'Pay on arrival';
   if (method === 'stripe') return 'Paid online (card)';
   if (method === 'paypal') return 'Paid online (PayPal)';
+  if (isOmiseMethod(method)) return `Paid online (${paymentMethodLabel(method)})`;
   return 'Paid (recorded by staff)';
 }
 
@@ -1146,7 +1149,7 @@ export async function sendCancellationEmail(
 }
 
 function isPaidOnlineMethod(m: string | null | undefined): boolean {
-  return m === 'stripe' || m === 'paypal';
+  return isPaidOnline(m);
 }
 
 function hoursBeforeStart(slotDate: string, startTime: string, at: Date): number {
@@ -1197,16 +1200,16 @@ export async function sendOwnerCancellationEmail(
   const agencyPaid = !!b.agency_id && b.payment_status === 'paid';
   const refundLine = b.agency_id
     ? (agencyPaid
-        ? `Agency booking — PAID ฿${Number(b.total_price_thb).toLocaleString()} (${b.payment_method === 'transfer' ? 'bank transfer' : b.payment_method === 'paypal' ? 'PayPal' : b.payment_method === 'stripe' ? 'card' : b.payment_method || 'paid'}). The agency was told "we will contact you about the refund" — please contact them.`
+        ? `Agency booking — PAID ฿${Number(b.total_price_thb).toLocaleString()} (${paymentMethodLabel(b.payment_method)}). The agency was told "we will contact you about the refund" — please contact them.`
         : 'Agency booking — not paid yet: nothing to refund.')
     : by === 'platform'
     ? 'Paid through the booking platform: any refund is handled by the platform.'
     : !paidOnline
     ? 'Pay on arrival: nothing to refund.'
     : by === 'staff'
-      ? `Paid online ฿${Number(b.total_price_thb).toLocaleString()} via ${b.payment_method === 'paypal' ? 'PayPal' : 'Stripe'}. Cancelled by the shop, so the customer is owed a full refund or a new date (Terms §4). Refund in the ${b.payment_method === 'paypal' ? 'PayPal' : 'Stripe'} dashboard if not done yet.`
+      ? `Paid online ฿${Number(b.total_price_thb).toLocaleString()} via ${paymentMethodLabel(b.payment_method)}. Cancelled by the shop, so the customer is owed a full refund or a new date (Terms §4). Refund in the ${paymentProviderName(b.payment_method)} dashboard if not done yet.`
     : hours >= 48
-      ? `REFUND DUE: ฿${Number(b.total_price_thb).toLocaleString()} via ${b.payment_method === 'paypal' ? 'PayPal' : 'Stripe'} (cancelled ${Math.floor(hours)}h before, 48h+ = full refund). Please refund in the ${b.payment_method === 'paypal' ? 'PayPal' : 'Stripe'} dashboard.`
+      ? `REFUND DUE: ฿${Number(b.total_price_thb).toLocaleString()} via ${paymentMethodLabel(b.payment_method)} (cancelled ${Math.floor(hours)}h before, 48h+ = full refund). Please refund in the ${paymentProviderName(b.payment_method)} dashboard.`
       : `No refund: cancelled ${Math.max(0, Math.floor(hours))}h before the workshop (inside 48h).`;
   const when = `${formatDateLong(b.slot_date)}, ${formatTime12(String(b.start_time).slice(0, 5))} – ${formatTime12(String(b.end_time).slice(0, 5))}`;
   const byLabel = by === 'staff' ? 'staff (admin)' : by === 'platform' ? 'the booking platform' : 'customer';
@@ -1390,4 +1393,23 @@ export async function sendPaymentMismatchEmail(info: {
       <p>The booking was <strong>not</strong> confirmed. Check the payment in ${escapeHtml(info.provider)}${info.providerRef ? ` (${escapeHtml(info.providerRef)})` : ''}, then refund it or confirm the booking by hand in admin.</p></div>`,
     text: `${line} The booking was NOT confirmed. Check the payment${info.providerRef ? ` (${info.providerRef})` : ''}, then refund it or confirm the booking by hand in admin.`,
   }, apiKey).catch((err: any) => console.error('sendPaymentMismatchEmail failed:', err?.message));
+}
+
+// A real online payment arrived but the booking could NOT be confirmed
+// automatically (e.g. the booking had already expired, or it was paid
+// twice). Nothing is changed in the booking — the shop must check the
+// payment in the provider's dashboard and refund or confirm by hand.
+export async function sendPaymentNeedsAttentionEmail(info: {
+  bookingRef: string; provider: string; paidThb: number; providerRef?: string | null; problem: string;
+}): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) return;
+  const line = `${info.provider} payment of ฿${info.paidThb.toLocaleString('en-US')} for ${info.bookingRef}: ${info.problem}`;
+  await sendEmailViaResend({
+    to: OWNER_EMAIL,
+    subject: `⚠️ Payment needs checking — ${info.bookingRef}`,
+    html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#2d4639"><p><strong>⚠️ ${escapeHtml(line)}</strong></p>
+      <p>Check the payment in ${escapeHtml(info.provider)}${info.providerRef ? ` (${escapeHtml(info.providerRef)})` : ''}, then refund it or fix the booking by hand in admin.</p></div>`,
+    text: `${line} Check the payment${info.providerRef ? ` (${info.providerRef})` : ''}, then refund it or fix the booking by hand in admin.`,
+  }, apiKey).catch((err: any) => console.error('sendPaymentNeedsAttentionEmail failed:', err?.message));
 }
