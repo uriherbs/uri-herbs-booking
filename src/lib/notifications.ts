@@ -415,6 +415,7 @@ function ownerPaymentLabel(method: string): string {
   if (method === 'later') return 'Pay on arrival';
   if (method === 'stripe') return 'Paid online (card)';
   if (method === 'paypal') return 'Paid online (PayPal)';
+  if (method === 'omise') return 'Paid online (QR — PromptPay / WeChat Pay / Alipay)';
   return 'Paid (recorded by staff)';
 }
 
@@ -1146,7 +1147,7 @@ export async function sendCancellationEmail(
 }
 
 function isPaidOnlineMethod(m: string | null | undefined): boolean {
-  return m === 'stripe' || m === 'paypal';
+  return m === 'stripe' || m === 'paypal' || m === 'omise';
 }
 
 function hoursBeforeStart(slotDate: string, startTime: string, at: Date): number {
@@ -1197,7 +1198,7 @@ export async function sendOwnerCancellationEmail(
   const agencyPaid = !!b.agency_id && b.payment_status === 'paid';
   const refundLine = b.agency_id
     ? (agencyPaid
-        ? `Agency booking — PAID ฿${Number(b.total_price_thb).toLocaleString()} (${b.payment_method === 'transfer' ? 'bank transfer' : b.payment_method === 'paypal' ? 'PayPal' : b.payment_method === 'stripe' ? 'card' : b.payment_method || 'paid'}). The agency was told "we will contact you about the refund" — please contact them.`
+        ? `Agency booking — PAID ฿${Number(b.total_price_thb).toLocaleString()} (${b.payment_method === 'transfer' ? 'bank transfer' : b.payment_method === 'paypal' ? 'PayPal' : b.payment_method === 'omise' ? 'QR / Omise' : b.payment_method === 'stripe' ? 'card' : b.payment_method || 'paid'}). The agency was told "we will contact you about the refund" — please contact them.`
         : 'Agency booking — not paid yet: nothing to refund.')
     : by === 'platform'
     ? 'Paid through the booking platform: any refund is handled by the platform.'

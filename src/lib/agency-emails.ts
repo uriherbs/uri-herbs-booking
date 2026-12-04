@@ -404,7 +404,7 @@ export async function sendAgencyPaidEmail(db: any, bookingId: string) {
     `Thank you — we received ${thb(b.total_price_thb)} for ${b.booking_ref}. The booking is confirmed. ${line}`,
     receipt ? [receipt] : undefined);
   // The shop only needs to hear about ONLINE payments (Mark paid is done by the shop itself).
-  if (b.payment_method === 'stripe' || b.payment_method === 'paypal') {
+  if (b.payment_method === 'stripe' || b.payment_method === 'paypal' || b.payment_method === 'omise') {
     await send(OWNER_EMAIL, `Agency paid online — ${b.booking_ref} · ${thb(b.total_price_thb)} · ${a?.company_name || ''}`,
       shell('Agency payment received', `<p>${escapeHtml(a?.company_name || '')} · <strong>${escapeHtml(b.customer_name)}</strong><br>${escapeHtml(line)}</p><p>${thb(b.total_price_thb)} paid online (${escapeHtml(b.payment_method || '')}). The receipt was emailed to the agency.</p>`),
       `${a?.company_name} paid ${thb(b.total_price_thb)} for ${b.booking_ref}.`);

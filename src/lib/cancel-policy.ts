@@ -5,7 +5,7 @@
 // route (server) and the /cancel/[token] page (client) so both always
 // agree. Mirrors Terms §4 (legal-content.ts): full refund 48h+ before
 // the workshop, no refund inside 48h. Refunds themselves stay manual
-// (Stripe/PayPal dashboard).
+// (Stripe/PayPal/Omise dashboard).
 // ============================================================
 
 export const FREE_CANCEL_HOURS = 48;
@@ -22,7 +22,7 @@ export function hoursUntilWorkshop(slotDate: string, startTime: string, now = ne
 }
 
 export function isPaidOnline(paymentMethod: string | null | undefined): boolean {
-  return paymentMethod === 'stripe' || paymentMethod === 'paypal';
+  return paymentMethod === 'stripe' || paymentMethod === 'paypal' || paymentMethod === 'omise';
 }
 
 export type RefundStatus = 'nothing_charged' | 'refund_due' | 'no_refund';

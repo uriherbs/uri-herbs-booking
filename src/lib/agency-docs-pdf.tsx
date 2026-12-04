@@ -172,7 +172,7 @@ const fmtSlot = (date: string, time: string) => {
   const [h, m] = String(time).slice(0, 5).split(':').map(Number);
   return `${d}, ${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
 };
-const METHOD: Record<string, string> = { transfer: 'Bank transfer', stripe: 'Card', paypal: 'PayPal', cash: 'Cash', later: 'Pay on arrival' };
+const METHOD: Record<string, string> = { transfer: 'Bank transfer', stripe: 'Card', paypal: 'PayPal', omise: 'QR payment (Omise)', cash: 'Cash', later: 'Pay on arrival' };
 
 export const AGENCY_DOC_SELECT =
   'id, booking_ref, slot_date, start_time, num_participants, is_private, customer_name, status, payment_status, payment_method, paid_at, total_price_thb, retail_price_thb, payment_due_date, agency_pay_deadline, created_at, agency_id, ' +
