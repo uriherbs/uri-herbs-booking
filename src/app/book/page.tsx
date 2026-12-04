@@ -1354,11 +1354,23 @@ const PAYMENT_METHODS = [
 const PAYPAL_ENABLED = process.env.NEXT_PUBLIC_PAYPAL_ENABLED === "true";
 // PromptPay (Omise) only shows where the Omise keys exist — today only
 // Vercel's Preview environment (Omise TEST mode), so Production doesn't
-// show it until live keys are added there.
-const OMISE_ENABLED = !!process.env.NEXT_PUBLIC_OMISE_PUBLIC_KEY;
-const VISIBLE_PAYMENT_METHODS = PAYMENT_METHODS.filter(m =>
-  (PAYPAL_ENABLED || m.key !== "paypal") && (OMISE_ENABLED || m.key !== "promptpay")
-);
+// show it until live keys are added there. Asked from the server at
+// runtime (/api/payments/omise/config), not baked in at build time.
+const VISIBLE_PAYMENT_METHODS_BASE = PAYMENT_METHODS.filter(m => PAYPAL_ENABLED || m.key !== "paypal");
+let omiseEnabledCache: Promise<boolean> | null = null;
+function useOmiseEnabled(): boolean {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    omiseEnabledCache ??= fetch("/api/payments/omise/config", { cache: "no-store" })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => !!d?.enabled)
+      .catch(() => false);
+    omiseEnabledCache.then(v => { if (alive) setEnabled(v); });
+    return () => { alive = false; };
+  }, []);
+  return enabled;
+}
 // Methods that finish payment inline with their own widget (not the
 // sticky "Confirm Booking" button).
 type PayMethodKey = "stripe" | "paypal" | "promptpay" | "later";
@@ -1503,6 +1515,8 @@ function PaymentStep({ paymentMethod, onSelectMethod, agreedToTerms, onToggleTer
   // Coupons: a free booking (100% off) has nothing to charge online; a
   // prepay-only coupon can't be used with pay on arrival.
   const isFree = !!booking && booking.total_price_thb === 0;
+  const omiseEnabled = useOmiseEnabled();
+  const VISIBLE_PAYMENT_METHODS = VISIBLE_PAYMENT_METHODS_BASE.filter(m => omiseEnabled || m.key !== "promptpay");
   const methods = isFree
     ? VISIBLE_PAYMENT_METHODS.filter(m => m.key === "later").map(m => ({ ...m, label: "Confirm booking", description: "Nothing to pay — your coupon covers the full price." }))
     : booking?.coupon_prepay_only
