@@ -95,3 +95,29 @@ export async function capturePayPalOrder(
   );
   return { bookingRef: data.booking_ref, status: data.status };
 }
+
+// ── Omise (PromptPay QR; WeChat Pay / Alipay later) ──
+
+export interface OmiseQrCharge {
+  chargeId: string;
+  amountThb?: number;
+  expiresAt?: string;
+  qrUrl?: string;
+  status: string; // 'pending' normally; 'confirmed' if it was already paid
+}
+
+// Creates (or re-uses) the QR charge for a pending_payment booking.
+// The amount is read server-side from the booking.
+export async function createOmiseQrCharge(bookingId: string, sourceType = 'promptpay'): Promise<OmiseQrCharge> {
+  const data = await postJson<any>('/api/payments/omise/create-charge', { booking_id: bookingId, source_type: sourceType });
+  return { chargeId: data.charge_id, amountThb: data.amount_thb, expiresAt: data.expires_at, qrUrl: data.qr_url, status: data.status };
+}
+
+// Asks OUR server, which re-fetches the charge from Omise. Returns
+// 'pending' | 'expired' | 'failed' | 'confirmed' | 'mismatch' | 'needs_staff'.
+export async function checkOmiseCharge(bookingId: string, chargeId: string): Promise<string> {
+  const qs = new URLSearchParams({ booking_id: bookingId, charge_id: chargeId });
+  const res = await fetch(`/api/payments/omise/status?${qs}`, { cache: 'no-store' });
+  const data = await res.json().catch(() => ({}));
+  return typeof data.status === 'string' ? data.status : 'pending';
+}

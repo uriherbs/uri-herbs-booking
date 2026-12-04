@@ -1,0 +1,108 @@
+// ============================================================
+// Omise (Opn Payments) server client  (server-only — never import
+// from a 'use client' component)
+// ============================================================
+// The only file that reads OMISE_SECRET_KEY. Uses Omise's REST API
+// directly with fetch (no SDK dependency): HTTP Basic auth with the
+// secret key as the username and an empty password, form-encoded
+// bodies. Docs: https://docs.omise.co/charges-api
+//
+// QR-style sources (PromptPay today; WeChat Pay / Alipay later) all
+// work the same way: create a charge with source[type]=<type>, show
+// charge.source.scannable_code.image, wait for status 'successful'.
+// To add one: add an entry to OMISE_SOURCES below (+ a label in
+// src/lib/payment-methods.ts and a button in /book).
+// ============================================================
+
+import { thbToSatang } from '@/lib/stripe-server';
+
+const OMISE_API = 'https://api.omise.co';
+
+export interface OmiseSourceConfig {
+  // Stored in bookings.payment_method
+  paymentMethod: string;
+  // Longest life we give one QR code (Omise's own max is 24 h).
+  maxQrMinutes: number;
+}
+
+export const OMISE_SOURCES: Record<string, OmiseSourceConfig> = {
+  promptpay: { paymentMethod: 'omise_promptpay', maxQrMinutes: 15 },
+  // wechat_pay_mpm:  { paymentMethod: 'omise_wechat_pay_mpm', maxQrMinutes: 15 },
+  // alipayplus_mpm:  { paymentMethod: 'omise_alipayplus_mpm', maxQrMinutes: 15 },
+};
+
+export function isOmiseConfigured(): boolean {
+  return !!process.env.OMISE_SECRET_KEY && !!process.env.NEXT_PUBLIC_OMISE_PUBLIC_KEY;
+}
+
+function authHeader(): string {
+  const key = process.env.OMISE_SECRET_KEY;
+  if (!key) throw new Error('OMISE_SECRET_KEY is not configured');
+  return 'Basic ' + Buffer.from(`${key}:`).toString('base64');
+}
+
+export class OmiseError extends Error {
+  status: number;
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function omiseFetch(path: string, init: RequestInit = {}): Promise<any> {
+  const res = await fetch(`${OMISE_API}${path}`, {
+    ...init,
+    headers: { Authorization: authHeader(), ...(init.headers || {}) },
+    cache: 'no-store',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data?.object === 'error') {
+    throw new OmiseError(data?.message || `Omise request failed (${res.status})`, res.status, data?.code);
+  }
+  return data;
+}
+
+export interface CreateQrChargeInput {
+  sourceType: string; // key of OMISE_SOURCES
+  amountThb: number;
+  expiresAt: Date;
+  bookingId: string;
+  bookingRef: string;
+}
+
+export async function createQrCharge(input: CreateQrChargeInput): Promise<any> {
+  const body = new URLSearchParams();
+  body.set('amount', String(thbToSatang(input.amountThb))); // THB → satang
+  body.set('currency', 'THB');
+  body.set('source[type]', input.sourceType);
+  body.set('expires_at', input.expiresAt.toISOString());
+  body.set('description', `Uri Herbs Workshop — ${input.bookingRef}`);
+  body.set('metadata[booking_id]', input.bookingId);
+  body.set('metadata[booking_ref]', input.bookingRef);
+  return omiseFetch('/charges', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+  });
+}
+
+export async function retrieveCharge(chargeId: string): Promise<any> {
+  if (!/^chrg_[A-Za-z0-9_]+$/.test(chargeId)) throw new OmiseError('Invalid charge id', 400);
+  return omiseFetch(`/charges/${chargeId}`);
+}
+
+// The QR image's download link (served by Omise). We proxy it through
+// our own route so the browser never needs anything from Omise directly.
+export function qrDownloadUri(charge: any): string | null {
+  return charge?.source?.scannable_code?.image?.download_uri || null;
+}
+
+export async function fetchQrImage(downloadUri: string): Promise<{ body: ArrayBuffer; contentType: string }> {
+  const url = new URL(downloadUri);
+  if (url.hostname !== 'api.omise.co') throw new Error('Unexpected QR host');
+  const res = await fetch(url.toString(), { headers: { Authorization: authHeader() }, cache: 'no-store' });
+  if (!res.ok) throw new Error(`QR download failed (${res.status})`);
+  return { body: await res.arrayBuffer(), contentType: res.headers.get('content-type') || 'image/png' };
+}

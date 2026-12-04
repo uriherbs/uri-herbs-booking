@@ -8,6 +8,8 @@
 // (Stripe/PayPal dashboard).
 // ============================================================
 
+import { isPaidOnline } from '@/lib/payment-methods';
+
 export const FREE_CANCEL_HOURS = 48;
 
 // Workshop start as an absolute instant. Slots are Chiang Mai local
@@ -21,9 +23,7 @@ export function hoursUntilWorkshop(slotDate: string, startTime: string, now = ne
   return (workshopStart(slotDate, startTime).getTime() - now.getTime()) / 36e5;
 }
 
-export function isPaidOnline(paymentMethod: string | null | undefined): boolean {
-  return paymentMethod === 'stripe' || paymentMethod === 'paypal';
-}
+export { isPaidOnline };
 
 export type RefundStatus = 'nothing_charged' | 'refund_due' | 'no_refund';
 
