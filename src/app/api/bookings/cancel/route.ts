@@ -17,6 +17,7 @@ import { getServiceClient } from '@/lib/supabase';
 import { sendCancellationEmail, sendOwnerCancellationEmail } from '@/lib/notifications';
 import { hoursUntilWorkshop, isPaidOnline, refundStatus } from '@/lib/cancel-policy';
 import { syncBookingToCalendar } from '@/lib/google-calendar';
+import { isPromptPay } from '@/lib/payment-methods';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -44,6 +45,7 @@ function summary(b: any) {
     total_price_thb: b.total_price_thb,
     status: b.status,
     paid_online: isPaidOnline(b.payment_method),
+    refund_by_bank_transfer: isPromptPay(b.payment_method),
     refund_status: refundStatus(b.payment_method, hours),
     already_started: hours <= 0,
   };

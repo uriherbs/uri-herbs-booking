@@ -7,11 +7,15 @@
 // secret key as the username and an empty password, form-encoded
 // bodies. Docs: https://docs.omise.co/charges-api
 //
-// QR-style sources (PromptPay today; WeChat Pay / Alipay later) all
-// work the same way: create a charge with source[type]=<type>, show
+// QR-style sources (PromptPay, WeChat Pay MPM, Alipay+ MPM) all work
+// the same way: create a charge with source[type]=<type>, show
 // charge.source.scannable_code.image, wait for status 'successful'.
-// To add one: add an entry to OMISE_SOURCES below (+ a label in
-// src/lib/payment-methods.ts and a button in /book).
+// Which of them /book shows is set by NEXT_PUBLIC_OMISE_QR_METHODS
+// (src/lib/omise-methods.ts).
+//
+// Test or live is decided only by which keys each Vercel environment
+// has: Preview = test keys, Production = live keys (live since 4 Dec
+// 2026, owner's decision).
 // ============================================================
 
 import { thbToSatang } from '@/lib/stripe-server';
@@ -25,18 +29,21 @@ export interface OmiseSourceConfig {
   maxQrMinutes: number;
 }
 
+// Keyed by Omise source[type]. WeChat Pay / Alipay+ are Omise's
+// Merchant-Presented Mode sources (customer scans a QR on our page).
 export const OMISE_SOURCES: Record<string, OmiseSourceConfig> = {
   promptpay: { paymentMethod: 'omise_promptpay', maxQrMinutes: 15 },
-  // wechat_pay_mpm:  { paymentMethod: 'omise_wechat_pay_mpm', maxQrMinutes: 15 },
-  // alipayplus_mpm:  { paymentMethod: 'omise_alipayplus_mpm', maxQrMinutes: 15 },
+  wechat_pay_mpm: { paymentMethod: 'omise_wechat_pay_mpm', maxQrMinutes: 15 },
+  alipayplus_mpm: { paymentMethod: 'omise_alipayplus_mpm', maxQrMinutes: 15 },
 };
 
+// Keys exist → Omise QR is offered on /book (test or live, per key).
 export function isOmiseConfigured(): boolean {
-  return !!process.env.OMISE_SECRET_KEY && !!process.env.NEXT_PUBLIC_OMISE_PUBLIC_KEY;
+  return !!process.env.OMISE_SECRET_KEY?.trim() && !!process.env.NEXT_PUBLIC_OMISE_PUBLIC_KEY?.trim();
 }
 
 function authHeader(): string {
-  const key = process.env.OMISE_SECRET_KEY;
+  const key = process.env.OMISE_SECRET_KEY?.trim();
   if (!key) throw new Error('OMISE_SECRET_KEY is not configured');
   return 'Basic ' + Buffer.from(`${key}:`).toString('base64');
 }

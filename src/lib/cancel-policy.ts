@@ -5,7 +5,8 @@
 // route (server) and the /cancel/[token] page (client) so both always
 // agree. Mirrors Terms §4 (legal-content.ts): full refund 48h+ before
 // the workshop, no refund inside 48h. Refunds themselves stay manual
-// (Stripe/PayPal dashboard).
+// (Stripe/PayPal/Omise dashboard), except PromptPay: Omise can't refund
+// it, so the shop refunds by bank transfer (/refund-details/[token]).
 // ============================================================
 
 import { isPaidOnline } from '@/lib/payment-methods';
