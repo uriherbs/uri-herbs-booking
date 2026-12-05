@@ -13,11 +13,9 @@
 // Which of them /book shows is set by NEXT_PUBLIC_OMISE_QR_METHODS
 // (src/lib/omise-methods.ts).
 //
-// TEST MODE ONLY until the owner says go-live: new QR charges are only
-// created with TEST keys (skey_test_ / pkey_test_). Live keys are
-// ignored for new charges unless OMISE_ALLOW_LIVE=true is set in that
-// Vercel environment. Status checks / webhooks still work with any key
-// so a payment that is already in progress can finish.
+// Test or live is decided only by which keys each Vercel environment
+// has: Preview = test keys, Production = live keys (live since 4 Dec
+// 2026, owner's decision).
 // ============================================================
 
 import { thbToSatang } from '@/lib/stripe-server';
@@ -39,25 +37,9 @@ export const OMISE_SOURCES: Record<string, OmiseSourceConfig> = {
   alipayplus_mpm: { paymentMethod: 'omise_alipayplus_mpm', maxQrMinutes: 15 },
 };
 
-// Keys exist (enough to look up / settle an existing charge).
+// Keys exist → Omise QR is offered on /book (test or live, per key).
 export function isOmiseConfigured(): boolean {
   return !!process.env.OMISE_SECRET_KEY?.trim() && !!process.env.NEXT_PUBLIC_OMISE_PUBLIC_KEY?.trim();
-}
-
-export function omiseKeysAreTest(): boolean {
-  const sec = process.env.OMISE_SECRET_KEY?.trim() || '';
-  const pub = process.env.NEXT_PUBLIC_OMISE_PUBLIC_KEY?.trim() || '';
-  return sec.startsWith('skey_test_') && pub.startsWith('pkey_test_');
-}
-
-export function omiseLiveAllowed(): boolean {
-  return process.env.OMISE_ALLOW_LIVE?.trim().toLowerCase() === 'true';
-}
-
-// May /book offer Omise QR and create NEW charges? Test keys always;
-// live keys only once OMISE_ALLOW_LIVE=true (go-live, with the owner).
-export function isOmiseCheckoutEnabled(): boolean {
-  return isOmiseConfigured() && (omiseKeysAreTest() || omiseLiveAllowed());
 }
 
 function authHeader(): string {

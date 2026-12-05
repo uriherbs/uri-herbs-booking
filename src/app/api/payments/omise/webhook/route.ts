@@ -7,9 +7,14 @@
 // returns. Backstop for a customer who paid and then closed the page
 // before the status poll saw it.
 //
-// Setup: add https://<site>/api/payments/omise/webhook in the Omise
-// dashboard (Settings → Webhooks). Test mode and live mode each have
-// their own webhook setting.
+// Setup: Omise dashboard, LIVE mode → Settings → Webhooks →
+// https://www.uriherbs.com/api/payments/omise/webhook (with "www", the
+// address the site is served on). Test mode has its own, separate
+// webhook setting.
+//
+// Every delivery leaves a payment_events row (provider 'omise'), also
+// when the charge can't be verified, so "no rows" really means "Omise
+// never called us". GET on this address is a quick check page.
 // ============================================================
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -19,6 +24,20 @@ import { settleOmiseCharge } from '@/lib/omise-settle';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+function keyMode(): 'test' | 'live' | null {
+  const k = process.env.OMISE_SECRET_KEY?.trim();
+  if (!k) return null;
+  return k.startsWith('skey_test_') ? 'test' : 'live';
+}
+
+// Open in a browser to check the address works (no redirect, keys set).
+export async function GET() {
+  return NextResponse.json(
+    { webhook: 'ready', method: 'POST', keys_configured: isOmiseConfigured(), key_mode: keyMode() },
+    { headers: { 'Cache-Control': 'no-store' } }
+  );
+}
 
 export async function POST(request: NextRequest) {
   if (!isOmiseConfigured()) {
@@ -35,28 +54,42 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ received: true, ignored: true });
   }
 
+  const db = getServiceClient();
+  const eventId = typeof event?.id === 'string' && event.id ? event.id : `omise_${chargeId}_${key}`;
+  // Audit trail, best-effort. Upsert so a later verified delivery
+  // replaces an earlier "unverified" row for the same event.
+  const record = async (eventType: string, payload: any, bookingId?: string | null) => {
+    const { error } = await db.from('payment_events').upsert(
+      { id: eventId, provider: 'omise', event_type: eventType, payload, booking_id: bookingId || null },
+      { onConflict: 'id' }
+    );
+    if (error) console.warn('Omise webhook: payment_events write skipped:', error.message);
+  };
+
+  // A test-mode event sent to a live deployment (or the reverse) can
+  // never be verified here: record it and answer 200 so Omise stops retrying.
+  const mode = keyMode();
+  const eventIsTest = chargeId.startsWith('chrg_test_');
+  if ((mode === 'live' && eventIsTest) || (mode === 'test' && !eventIsTest)) {
+    await record(`${key} (ignored: ${eventIsTest ? 'test' : 'live'} event, ${mode} keys)`, { charge_id: chargeId });
+    return NextResponse.json({ received: true, ignored: true });
+  }
+
   let charge: any;
   try {
     charge = await retrieveCharge(chargeId); // the only source we trust
   } catch (err: any) {
     console.error(`Omise webhook: could not re-fetch ${chargeId}:`, err?.message);
+    await record(`${key} (unverified)`, { charge_id: chargeId, error: String(err?.message || 'fetch failed') });
     return NextResponse.json({ error: 'Could not verify charge' }, { status: 502 }); // Omise retries
   }
 
+  // Stores the RE-FETCHED charge, never the webhook body.
+  const bookingId = typeof charge?.metadata?.booking_id === 'string' ? charge.metadata.booking_id : null;
+  await record(key, charge, bookingId);
+
   // Not one of our booking charges (e.g. created by hand in the dashboard).
-  if (!charge?.metadata?.booking_id) return NextResponse.json({ received: true, ignored: true });
-
-  const db = getServiceClient();
-
-  // Audit trail, best-effort. Stores the RE-FETCHED charge, not the
-  // webhook body. (Uses 'omise' in payment_events_provider_check —
-  // see supabase/migrations/20261204_payment_events_omise.sql.)
-  if (typeof event?.id === 'string') {
-    const { error } = await db.from('payment_events').insert({
-      id: event.id, provider: 'omise', event_type: key, payload: charge,
-    });
-    if (error && error.code !== '23505') console.warn('Omise webhook: payment_events insert skipped:', error.message);
-  }
+  if (!bookingId) return NextResponse.json({ received: true, ignored: true });
 
   try {
     const { result, bookingRef } = await settleOmiseCharge(db, charge);

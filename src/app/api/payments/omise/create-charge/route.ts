@@ -17,7 +17,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient } from '@/lib/supabase';
 import { thbToSatang } from '@/lib/stripe-server';
-import { OMISE_SOURCES, createQrCharge, isOmiseCheckoutEnabled, retrieveCharge } from '@/lib/omise-server';
+import { OMISE_SOURCES, createQrCharge, isOmiseConfigured, retrieveCharge } from '@/lib/omise-server';
 import { OMISE_QR_METHODS, enabledOmiseQrMethods } from '@/lib/omise-methods';
 import { chargeState, settleOmiseCharge } from '@/lib/omise-settle';
 
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
 }
 
 async function handle(request: NextRequest): Promise<NextResponse> {
-  if (!isOmiseCheckoutEnabled()) {
+  if (!isOmiseConfigured()) {
     return NextResponse.json({ error: 'QR payment is not available right now.' }, { status: 503 });
   }
 

@@ -1366,8 +1366,8 @@ const PAYMENT_METHODS = [
 // NEXT_PUBLIC_PAYPAL_ENABLED=true in Vercel (and redeploy) to show it.
 const PAYPAL_ENABLED = process.env.NEXT_PUBLIC_PAYPAL_ENABLED === "true";
 // Omise QR methods (PromptPay / WeChat Pay / Alipay) only show when the
-// server says so: TEST keys present (or OMISE_ALLOW_LIVE=true at go-live)
-// and the method is switched on in OMISE_QR_METHODS. Asked at runtime
+// server says so: Omise keys present (test on Preview, live on
+// Production) and the method is switched on in OMISE_QR_METHODS. Asked at runtime
 // (/api/payments/omise/config), not baked in at build time.
 const VISIBLE_PAYMENT_METHODS_BASE = PAYMENT_METHODS.filter(m => PAYPAL_ENABLED || m.key !== "paypal");
 let omiseMethodsCache: Promise<string[]> | null = null;
