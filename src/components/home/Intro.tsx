@@ -52,9 +52,12 @@ export function Intro() {
           <svg width={36} height={36} viewBox="0 0 24 24" fill={C.gold} aria-hidden="true" style={{ opacity: 0.9 }}>
             <path d="M12 2C7 6 4 10 4 15a8 8 0 0 0 16 0c0-5-3-9-8-13Zm0 3.2c3.3 2.9 5.2 6 5.2 9.8a5.2 5.2 0 0 1-4.4 5.1V11a.8.8 0 0 0-1.6 0v9.1A5.2 5.2 0 0 1 6.8 15c0-3.8 1.9-6.9 5.2-9.8Z" />
           </svg>
+          <h2 style={{ margin: '14px 0 0', fontFamily: FONT_DISPLAY, fontWeight: 700, fontSize: 'clamp(26px,4vw,34px)', lineHeight: 1.2, color: C.forest }}>
+            Thai herbal workshops in Chiang Mai Old City
+          </h2>
           <p
             style={{
-              margin: '18px 0 0',
+              margin: '14px 0 0',
               fontFamily: FONT_DISPLAY,
               fontStyle: 'italic',
               fontWeight: 600,

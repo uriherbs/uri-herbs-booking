@@ -7,6 +7,7 @@
 // ============================================================
 
 import { listPrices, baht } from '@/lib/price-list';
+import { SHOP_CLOSES, SHOP_MAPS_URL, SHOP_OPENS, SHOP_STREET } from '@/lib/shop-info';
 
 const SITE_URL = 'https://www.uriherbs.com';
 
@@ -29,8 +30,8 @@ function businessData() {
   openingHoursSpecification: [{
     '@type': 'OpeningHoursSpecification',
     dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
-    opens: '09:00',
-    closes: '17:00',
+    opens: SHOP_OPENS,
+    closes: SHOP_CLOSES,
   }],
   url: SITE_URL,
   logo: `${SITE_URL}/icon-512.png`,
@@ -42,13 +43,13 @@ function businessData() {
   paymentAccepted: 'Cash, PromptPay, WeChat Pay, Credit Card, PayPal',
   address: {
     '@type': 'PostalAddress',
-    streetAddress: '44/3 Si Phum Soi 9',
+    streetAddress: SHOP_STREET,
     addressLocality: 'Chiang Mai',
     addressRegion: 'Chiang Mai',
     postalCode: '50200',
     addressCountry: 'TH',
   },
-  hasMap: 'https://www.google.com/maps/search/?api=1&query=Uri%20Herbs%20Workshop&query_place_id=ChIJxecF1bQ72jAREMxTp8PDykE',
+  hasMap: SHOP_MAPS_URL,
   sameAs: [
     'https://www.instagram.com/uriherbsworkshop',
     'https://www.facebook.com/uriherbworkshop',
