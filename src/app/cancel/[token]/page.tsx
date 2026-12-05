@@ -15,6 +15,7 @@ import Link from 'next/link';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import { C, FONT_BODY, FONT_DISPLAY } from '@/lib/theme';
+import { RefundBankDetailsForm } from '@/components/RefundBankDetailsForm';
 
 type Summary = {
   booking_ref: string;
@@ -27,6 +28,7 @@ type Summary = {
   total_price_thb: number;
   status: string;
   paid_online: boolean;
+  refund_by_bank_transfer?: boolean; // PromptPay: Omise can't refund it
   refund_status: 'nothing_charged' | 'refund_due' | 'no_refund';
   already_started: boolean;
   cancelled?: boolean;
@@ -136,12 +138,14 @@ export default function CancelBookingPage({ params }: { params: { token: string 
                   {data.first_name ? `Thank you, ${data.first_name}. ` : ''}Your booking has been cancelled and your spot released.
                   We've sent a confirmation to your email.
                 </div>
-                {data.refund_status === 'refund_due' && (
+                {data.refund_status === 'refund_due' && (data.refund_by_bank_transfer ? (
+                  <RefundBankDetailsForm token={params.token} />
+                ) : (
                   <div style={note('#FFF8E8', '#EADBB5')}>
                     You paid online, so your refund will go back to your original payment method. Please allow
                     5–10 business days for it to appear, depending on your bank.
                   </div>
-                )}
+                ))}
                 <p style={{ fontFamily: FONT_BODY, fontSize: 14, color: C.bark, marginTop: 20 }}>
                   We hope to welcome you another time. <Link href="/book" style={{ color: C.sageDark, fontWeight: 700 }}>Book again</Link>
                 </p>
@@ -150,8 +154,11 @@ export default function CancelBookingPage({ params }: { params: { token: string 
               <>
                 {data.refund_status === 'refund_due' && (
                   <div style={note('#FFF8E8', '#EADBB5')}>
-                    You paid online. Your refund will go back to your original payment method. Please allow
-                    5–10 business days for it to appear, depending on your bank.
+                    {data.refund_by_bank_transfer
+                      ? <>You paid by PromptPay, so you get a full refund by bank transfer (PromptPay payments can&rsquo;t
+                          be refunded to the QR code). After you cancel, we&rsquo;ll ask for your bank details.</>
+                      : <>You paid online. Your refund will go back to your original payment method. Please allow
+                          5–10 business days for it to appear, depending on your bank.</>}
                   </div>
                 )}
                 {data.refund_status === 'no_refund' && (

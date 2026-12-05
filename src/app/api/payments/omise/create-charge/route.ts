@@ -1,13 +1,13 @@
 // ============================================================
 // POST /api/payments/omise/create-charge
 // ============================================================
-// Called when the customer picks PromptPay (Thai QR) on /book.
+// Called when the customer picks PromptPay / WeChat Pay / Alipay on /book.
 // Creates an Omise charge with a QR source for the booking's price as
 // stored in the database (bookings.total_price_thb, set by
 // create_booking()/apply_coupon()) — never an amount from the browser.
 //
-// Body: { booking_id, source_type?: 'promptpay' }  (more types later —
-// see OMISE_SOURCES in src/lib/omise-server.ts)
+// Body: { booking_id, source_type?: 'promptpay' | 'wechat_pay_mpm' | 'alipayplus_mpm' }
+// (must also be switched on — src/lib/omise-methods.ts)
 //
 // The QR's expiry is kept INSIDE the booking's 30-minute hold
 // (expire_pending_bookings cancels pending bookings after 30 min), so
@@ -17,7 +17,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient } from '@/lib/supabase';
 import { thbToSatang } from '@/lib/stripe-server';
-import { OMISE_SOURCES, createQrCharge, isOmiseConfigured, retrieveCharge } from '@/lib/omise-server';
+import { OMISE_SOURCES, createQrCharge, isOmiseCheckoutEnabled, retrieveCharge } from '@/lib/omise-server';
+import { OMISE_QR_METHODS, enabledOmiseQrMethods } from '@/lib/omise-methods';
 import { chargeState, settleOmiseCharge } from '@/lib/omise-settle';
 
 export const runtime = 'nodejs';
@@ -53,8 +54,8 @@ export async function POST(request: NextRequest) {
 }
 
 async function handle(request: NextRequest): Promise<NextResponse> {
-  if (!isOmiseConfigured()) {
-    return NextResponse.json({ error: 'PromptPay is not available right now.' }, { status: 503 });
+  if (!isOmiseCheckoutEnabled()) {
+    return NextResponse.json({ error: 'QR payment is not available right now.' }, { status: 503 });
   }
 
   let body: any;
@@ -64,7 +65,8 @@ async function handle(request: NextRequest): Promise<NextResponse> {
   const sourceType = typeof body.source_type === 'string' ? body.source_type : 'promptpay';
   const cfg = OMISE_SOURCES[sourceType];
   if (!bookingId) return NextResponse.json({ error: 'booking_id is required' }, { status: 400 });
-  if (!cfg) return NextResponse.json({ error: 'This payment method is not available.' }, { status: 400 });
+  const switchedOn = enabledOmiseQrMethods().some(m => OMISE_QR_METHODS[m].sourceType === sourceType);
+  if (!cfg || !switchedOn) return NextResponse.json({ error: 'This payment method is not available.' }, { status: 400 });
 
   const db = getServiceClient();
   const { data: booking, error } = await db

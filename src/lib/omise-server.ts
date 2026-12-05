@@ -7,11 +7,17 @@
 // secret key as the username and an empty password, form-encoded
 // bodies. Docs: https://docs.omise.co/charges-api
 //
-// QR-style sources (PromptPay today; WeChat Pay / Alipay later) all
-// work the same way: create a charge with source[type]=<type>, show
+// QR-style sources (PromptPay, WeChat Pay MPM, Alipay+ MPM) all work
+// the same way: create a charge with source[type]=<type>, show
 // charge.source.scannable_code.image, wait for status 'successful'.
-// To add one: add an entry to OMISE_SOURCES below (+ a label in
-// src/lib/payment-methods.ts and a button in /book).
+// Which of them /book shows is set by NEXT_PUBLIC_OMISE_QR_METHODS
+// (src/lib/omise-methods.ts).
+//
+// TEST MODE ONLY until the owner says go-live: new QR charges are only
+// created with TEST keys (skey_test_ / pkey_test_). Live keys are
+// ignored for new charges unless OMISE_ALLOW_LIVE=true is set in that
+// Vercel environment. Status checks / webhooks still work with any key
+// so a payment that is already in progress can finish.
 // ============================================================
 
 import { thbToSatang } from '@/lib/stripe-server';
@@ -25,18 +31,37 @@ export interface OmiseSourceConfig {
   maxQrMinutes: number;
 }
 
+// Keyed by Omise source[type]. WeChat Pay / Alipay+ are Omise's
+// Merchant-Presented Mode sources (customer scans a QR on our page).
 export const OMISE_SOURCES: Record<string, OmiseSourceConfig> = {
   promptpay: { paymentMethod: 'omise_promptpay', maxQrMinutes: 15 },
-  // wechat_pay_mpm:  { paymentMethod: 'omise_wechat_pay_mpm', maxQrMinutes: 15 },
-  // alipayplus_mpm:  { paymentMethod: 'omise_alipayplus_mpm', maxQrMinutes: 15 },
+  wechat_pay_mpm: { paymentMethod: 'omise_wechat_pay_mpm', maxQrMinutes: 15 },
+  alipayplus_mpm: { paymentMethod: 'omise_alipayplus_mpm', maxQrMinutes: 15 },
 };
 
+// Keys exist (enough to look up / settle an existing charge).
 export function isOmiseConfigured(): boolean {
-  return !!process.env.OMISE_SECRET_KEY && !!process.env.NEXT_PUBLIC_OMISE_PUBLIC_KEY;
+  return !!process.env.OMISE_SECRET_KEY?.trim() && !!process.env.NEXT_PUBLIC_OMISE_PUBLIC_KEY?.trim();
+}
+
+export function omiseKeysAreTest(): boolean {
+  const sec = process.env.OMISE_SECRET_KEY?.trim() || '';
+  const pub = process.env.NEXT_PUBLIC_OMISE_PUBLIC_KEY?.trim() || '';
+  return sec.startsWith('skey_test_') && pub.startsWith('pkey_test_');
+}
+
+export function omiseLiveAllowed(): boolean {
+  return process.env.OMISE_ALLOW_LIVE?.trim().toLowerCase() === 'true';
+}
+
+// May /book offer Omise QR and create NEW charges? Test keys always;
+// live keys only once OMISE_ALLOW_LIVE=true (go-live, with the owner).
+export function isOmiseCheckoutEnabled(): boolean {
+  return isOmiseConfigured() && (omiseKeysAreTest() || omiseLiveAllowed());
 }
 
 function authHeader(): string {
-  const key = process.env.OMISE_SECRET_KEY;
+  const key = process.env.OMISE_SECRET_KEY?.trim();
   if (!key) throw new Error('OMISE_SECRET_KEY is not configured');
   return 'Basic ' + Buffer.from(`${key}:`).toString('base64');
 }

@@ -6,8 +6,8 @@
 // re-fetches the charge from Omise and confirms the booking only when
 // Omise says 'successful'. OMISE_SECRET_KEY never reaches the browser.
 //
-// sourceType is the Omise source type ('promptpay' now; WeChat Pay /
-// Alipay later use the same component with their own type + hint).
+// sourceType is the Omise source type: 'promptpay', 'wechat_pay_mpm'
+// or 'alipayplus_mpm' (labels/hints in src/lib/omise-methods.ts).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { checkOmiseCharge, createOmiseQrCharge, type OmiseQrCharge } from '@/lib/payment-service';
@@ -25,6 +25,7 @@ interface Props {
   onSuccess: () => void;
   sourceType?: string;
   scanHint?: string;
+  methodLabel?: string;
 }
 
 function fmtCountdown(ms: number) {
@@ -32,7 +33,7 @@ function fmtCountdown(ms: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-export function OmiseQrPayment({ bookingId, amountLabel, onSuccess, sourceType = 'promptpay', scanHint = 'Scan with any Thai banking app' }: Props) {
+export function OmiseQrPayment({ bookingId, amountLabel, onSuccess, sourceType = 'promptpay', scanHint = 'Scan with any Thai banking app', methodLabel = 'PromptPay' }: Props) {
   const [charge, setCharge] = useState<OmiseQrCharge | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ended, setEnded] = useState<null | 'expired' | 'failed' | 'mismatch' | 'needs_staff'>(null);
@@ -121,14 +122,14 @@ export function OmiseQrPayment({ bookingId, amountLabel, onSuccess, sourceType =
       <div style={{ fontSize: 13, color: C.barkLight, marginTop: 2 }}>{scanHint}</div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={charge.qrUrl} alt="PromptPay QR code"
+        src={charge.qrUrl} alt={`${methodLabel} QR code`}
         style={{ display: 'block', width: '100%', maxWidth: 260, height: 'auto', margin: '14px auto 10px', background: C.white }}
       />
       <div style={{ fontSize: 13, color: msLeft < 120_000 ? C.gold : C.forest, fontWeight: 600 }}>
         QR code expires in {fmtCountdown(msLeft)}
       </div>
       <div style={{ fontSize: 12, color: C.barkLight, marginTop: 8, lineHeight: 1.5 }}>
-        On your phone? Take a screenshot, then open it from your banking app&rsquo;s &ldquo;Scan&rdquo; screen.
+        On your phone? Take a screenshot, then open it from your {methodLabel === 'PromptPay' ? <>banking app&rsquo;s</> : <>{methodLabel} app&rsquo;s</>} &ldquo;Scan&rdquo; screen.
         <br />This page updates by itself once you&rsquo;ve paid.
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 12, fontSize: 12.5, color: C.sage }}>

@@ -14,7 +14,7 @@
 // who default to WhatsApp.
 // ============================================================
 
-import { isPaidOnline, isOmiseMethod, paymentMethodLabel, paymentProviderName } from '@/lib/payment-methods';
+import { isPaidOnline, isOmiseMethod, isPromptPay, ownerRefundInstruction, paymentMethodLabel } from '@/lib/payment-methods';
 
 export const SHOP_NAME = 'Uri Herbs Workshop';
 const SHOP_ADDRESS = '44/3 Si Phum Soi 9, Tambon Si Phum, Chiang Mai Old City, Thailand';
@@ -356,7 +356,8 @@ Questions? Message us on WhatsApp: ${buildCustomerToShopWhatsAppLink(data.bookin
 // 3. CANCELLATION EMAIL
 // ────────────────────────────────────────────────────────────
 
-export function buildCancellationEmailHtml(bookingRef: string, customerName: string, refundNote?: string): string {
+// refundLink: PromptPay refunds only — button to the bank-details form.
+export function buildCancellationEmailHtml(bookingRef: string, customerName: string, refundNote?: string, refundLink?: string): string {
   return `
 <!DOCTYPE html>
 <html><body style="margin:0; padding:24px; background-color:#F5F2EC; font-family: Arial, sans-serif;">
@@ -370,6 +371,7 @@ export function buildCancellationEmailHtml(bookingRef: string, customerName: str
         Your booking <strong>${bookingRef}</strong> has been cancelled as requested. Your spot has been released.
       </p>
       ${refundNote ? `<p style="font-size:14px; color:#5C4A3D; line-height:1.6; background:#FFF8E8; border-radius:10px; padding:12px 14px;">${refundNote}</p>` : ''}
+      ${refundLink ? `<p style="text-align:center; margin:18px 0;"><a href="${refundLink}" style="display:inline-block; background:#2D4639; color:#ffffff; text-decoration:none; font-weight:bold; font-size:14px; padding:12px 22px; border-radius:999px;">Send my bank details for the refund</a></p>` : ''}
       <p style="font-size:14px; color:#5C4A3D; line-height:1.6;">
         We hope to welcome you another time! Feel free to book again anytime at
         <a href="${SHOP_WEBSITE}" style="color:#6B8F71;">${SHOP_WEBSITE}</a>.
@@ -380,14 +382,14 @@ export function buildCancellationEmailHtml(bookingRef: string, customerName: str
 `.trim();
 }
 
-export function buildCancellationEmailText(bookingRef: string, customerName: string, refundNote?: string): string {
+export function buildCancellationEmailText(bookingRef: string, customerName: string, refundNote?: string, refundLink?: string): string {
   return `
 Booking Cancelled — ${SHOP_NAME}
 
 Dear ${customerName},
 
 Your booking ${bookingRef} has been cancelled as requested. Your spot has been released.
-${refundNote ? `\n${refundNote}\n` : ''}
+${refundNote ? `\n${refundNote}\n` : ''}${refundLink ? `\nSend your bank details here: ${refundLink}\n` : ''}
 We hope to welcome you another time! Feel free to book again anytime at ${SHOP_WEBSITE}.
 
 — ${SHOP_NAME}
@@ -1107,7 +1109,7 @@ export async function sendCancellationEmail(
 
   const { data: booking, error: fetchError } = await db
     .from('bookings')
-    .select('booking_ref, customer_name, customer_email, payment_method, slot_date, start_time, cancelled_at')
+    .select('booking_ref, customer_name, customer_email, payment_method, slot_date, start_time, cancelled_at, cancel_token')
     .eq('id', bookingId)
     .single();
 
@@ -1123,12 +1125,19 @@ export async function sendCancellationEmail(
   // payments (Terms §4). Shop-initiated cancellations are handled
   // personally by the shop.
   let refundNote: string | undefined;
+  let refundLink: string | undefined;
   if (opts.byCustomer && isPaidOnlineMethod(booking.payment_method)) {
     const cancelledAt = booking.cancelled_at ? new Date(booking.cancelled_at) : new Date();
     const hours = hoursBeforeStart(booking.slot_date, booking.start_time, cancelledAt);
-    refundNote = hours >= 48
-      ? 'You paid online, so your refund will go back to your original payment method. Please allow 5–10 business days for it to appear, depending on your bank.'
-      : 'As this cancellation was made less than 48 hours before your workshop, it is non-refundable under our cancellation policy.';
+    if (hours < 48) {
+      refundNote = 'As this cancellation was made less than 48 hours before your workshop, it is non-refundable under our cancellation policy.';
+    } else if (isPromptPay(booking.payment_method)) {
+      // Omise can't refund PromptPay — the shop refunds by bank transfer.
+      refundNote = 'You paid by PromptPay, so your full refund will be sent by bank transfer (PromptPay payments can’t be refunded to the QR code). Please send us your bank name, account name and account number using the secure form below, or simply reply to this email with them.';
+      if (booking.cancel_token) refundLink = `${SITE_URL}/refund-details/${booking.cancel_token}`;
+    } else {
+      refundNote = 'You paid online, so your refund will go back to your original payment method. Please allow 5–10 business days for it to appear, depending on your bank.';
+    }
   }
 
   try {
@@ -1137,8 +1146,8 @@ export async function sendCancellationEmail(
         to: booking.customer_email,
         replyTo: OWNER_EMAIL,
         subject: `Booking Cancelled — ${booking.booking_ref} · ${SHOP_NAME}`,
-        html: buildCancellationEmailHtml(booking.booking_ref, booking.customer_name, refundNote),
-        text: buildCancellationEmailText(booking.booking_ref, booking.customer_name, refundNote),
+        html: buildCancellationEmailHtml(booking.booking_ref, booking.customer_name, refundNote, refundLink),
+        text: buildCancellationEmailText(booking.booking_ref, booking.customer_name, refundNote, refundLink),
       },
       apiKey
     );
@@ -1181,7 +1190,7 @@ export async function sendOwnerCancellationEmail(
 
   const { data: b, error } = await db
     .from('bookings')
-    .select('booking_ref, customer_name, customer_email, customer_phone, slot_date, start_time, end_time, num_participants, total_price_thb, payment_method, payment_status, agency_id, cancelled_at, packages ( name, slug )')
+    .select('booking_ref, customer_name, customer_email, customer_phone, slot_date, start_time, end_time, num_participants, total_price_thb, payment_method, payment_status, agency_id, cancelled_at, cancel_token, packages ( name, slug )')
     .eq('id', bookingId)
     .single();
   if (error || !b) {
@@ -1207,9 +1216,11 @@ export async function sendOwnerCancellationEmail(
     : !paidOnline
     ? 'Pay on arrival: nothing to refund.'
     : by === 'staff'
-      ? `Paid online ฿${Number(b.total_price_thb).toLocaleString()} via ${paymentMethodLabel(b.payment_method)}. Cancelled by the shop, so the customer is owed a full refund or a new date (Terms §4). Refund in the ${paymentProviderName(b.payment_method)} dashboard if not done yet.`
+      ? `Paid online ฿${Number(b.total_price_thb).toLocaleString()} via ${paymentMethodLabel(b.payment_method)}. Cancelled by the shop, so the customer is owed a full refund or a new date (Terms §4). ${isPromptPay(b.payment_method)
+          ? `PromptPay — refund by bank transfer, not in Omise. Send the customer this link to give their bank details: ${b.cancel_token ? `${SITE_URL}/refund-details/${b.cancel_token}` : '(no link — ask by email)'}`
+          : `${ownerRefundInstruction(b.payment_method)} (if not done yet)`}`
     : hours >= 48
-      ? `REFUND DUE: ฿${Number(b.total_price_thb).toLocaleString()} via ${paymentMethodLabel(b.payment_method)} (cancelled ${Math.floor(hours)}h before, 48h+ = full refund). Please refund in the ${paymentProviderName(b.payment_method)} dashboard.`
+      ? `REFUND DUE: ฿${Number(b.total_price_thb).toLocaleString()} via ${paymentMethodLabel(b.payment_method)} (cancelled ${Math.floor(hours)}h before, 48h+ = full refund). ${ownerRefundInstruction(b.payment_method)}`
       : `No refund: cancelled ${Math.max(0, Math.floor(hours))}h before the workshop (inside 48h).`;
   const when = `${formatDateLong(b.slot_date)}, ${formatTime12(String(b.start_time).slice(0, 5))} – ${formatTime12(String(b.end_time).slice(0, 5))}`;
   const byLabel = by === 'staff' ? 'staff (admin)' : by === 'platform' ? 'the booking platform' : 'customer';

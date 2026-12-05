@@ -9,6 +9,7 @@ import { useAvailableSlots, useCalendarAvailability, useCreateBooking } from "@/
 import { StripeCardForm } from "@/components/payments/StripeCardForm";
 import { PayPalCheckoutButtons } from "@/components/payments/PayPalCheckoutButtons";
 import { OmiseQrPayment } from "@/components/payments/OmiseQrPayment";
+import { OMISE_QR_METHODS, isOmiseQrMethodKey } from "@/lib/omise-methods";
 import { PaymentLoadingBox } from "@/components/payments/PaymentStatusBoxes";
 import LegalModal from "@/components/legal/LegalModal";
 import { legalDocs } from "@/lib/legal-content";
@@ -1339,6 +1340,18 @@ const PAYMENT_METHODS = [
     description: "Scan a QR code with any Thai banking app. Full amount paid now.",
   },
   {
+    key: "wechat_pay" as const,
+    label: "WeChat Pay",
+    sublabel: "QR",
+    description: "Scan a QR code with WeChat. Full amount paid now.",
+  },
+  {
+    key: "alipay" as const,
+    label: "Alipay",
+    sublabel: "Alipay+ QR",
+    description: "Scan a QR code with Alipay or another Alipay+ wallet. Full amount paid now.",
+  },
+  {
     key: "later" as const,
     label: "Pay Later",
     sublabel: "",
@@ -1352,29 +1365,29 @@ const PAYMENT_METHODS = [
 // until live REST credentials are in place — set
 // NEXT_PUBLIC_PAYPAL_ENABLED=true in Vercel (and redeploy) to show it.
 const PAYPAL_ENABLED = process.env.NEXT_PUBLIC_PAYPAL_ENABLED === "true";
-// PromptPay (Omise) only shows where the Omise keys exist — today only
-// Vercel's Preview environment (Omise TEST mode), so Production doesn't
-// show it until live keys are added there. Asked from the server at
-// runtime (/api/payments/omise/config), not baked in at build time.
+// Omise QR methods (PromptPay / WeChat Pay / Alipay) only show when the
+// server says so: TEST keys present (or OMISE_ALLOW_LIVE=true at go-live)
+// and the method is switched on in OMISE_QR_METHODS. Asked at runtime
+// (/api/payments/omise/config), not baked in at build time.
 const VISIBLE_PAYMENT_METHODS_BASE = PAYMENT_METHODS.filter(m => PAYPAL_ENABLED || m.key !== "paypal");
-let omiseEnabledCache: Promise<boolean> | null = null;
-function useOmiseEnabled(): boolean {
-  const [enabled, setEnabled] = useState(false);
+let omiseMethodsCache: Promise<string[]> | null = null;
+function useOmiseMethods(): string[] {
+  const [methods, setMethods] = useState<string[]>([]);
   useEffect(() => {
     let alive = true;
-    omiseEnabledCache ??= fetch("/api/payments/omise/config", { cache: "no-store" })
+    omiseMethodsCache ??= fetch("/api/payments/omise/config", { cache: "no-store" })
       .then(r => (r.ok ? r.json() : null))
-      .then(d => !!d?.enabled)
-      .catch(() => false);
-    omiseEnabledCache.then(v => { if (alive) setEnabled(v); });
+      .then(d => (d?.enabled && Array.isArray(d.methods) ? d.methods.filter(isOmiseQrMethodKey) : []))
+      .catch(() => []);
+    omiseMethodsCache.then(v => { if (alive) setMethods(v); });
     return () => { alive = false; };
   }, []);
-  return enabled;
+  return methods;
 }
 // Methods that finish payment inline with their own widget (not the
 // sticky "Confirm Booking" button).
-type PayMethodKey = "stripe" | "paypal" | "promptpay" | "later";
-const isOnlineMethod = (m: string | null | undefined) => m === "stripe" || m === "paypal" || m === "promptpay";
+type PayMethodKey = "stripe" | "paypal" | "promptpay" | "wechat_pay" | "alipay" | "later";
+const isOnlineMethod = (m: string | null | undefined) => m === "stripe" || m === "paypal" || isOmiseQrMethodKey(m);
 
 // TODO(design): generic placeholder marks, not the real Stripe/PayPal
 // brand assets — swap for their official logo kits before launch
@@ -1408,7 +1421,7 @@ const QrSVG = ({ color = C.barkLight }) => (
 );
 
 const PAYMENT_ICONS: Record<string, (props: { color?: string }) => JSX.Element> = {
-  stripe: CardSVG, paypal: WalletSVG, promptpay: QrSVG, later: CashSVG,
+  stripe: CardSVG, paypal: WalletSVG, promptpay: QrSVG, wechat_pay: QrSVG, alipay: QrSVG, later: CashSVG,
 };
 
 // ── Coupon box (owner request 2026-10-01) ─────────────────────
@@ -1515,8 +1528,8 @@ function PaymentStep({ paymentMethod, onSelectMethod, agreedToTerms, onToggleTer
   // Coupons: a free booking (100% off) has nothing to charge online; a
   // prepay-only coupon can't be used with pay on arrival.
   const isFree = !!booking && booking.total_price_thb === 0;
-  const omiseEnabled = useOmiseEnabled();
-  const VISIBLE_PAYMENT_METHODS = VISIBLE_PAYMENT_METHODS_BASE.filter(m => omiseEnabled || m.key !== "promptpay");
+  const omiseMethods = useOmiseMethods();
+  const VISIBLE_PAYMENT_METHODS = VISIBLE_PAYMENT_METHODS_BASE.filter(m => !isOmiseQrMethodKey(m.key) || omiseMethods.includes(m.key));
   const methods = isFree
     ? VISIBLE_PAYMENT_METHODS.filter(m => m.key === "later").map(m => ({ ...m, label: "Confirm booking", description: "Nothing to pay — your coupon covers the full price." }))
     : booking?.coupon_prepay_only
@@ -1614,8 +1627,8 @@ function PaymentStep({ paymentMethod, onSelectMethod, agreedToTerms, onToggleTer
         border: `1px solid ${C.sand}`, borderRadius: 10, padding: "12px 16px", marginTop: 20,
       }}>
         <strong>Cancellation policy:</strong> Free cancellation up to 48 hours before your workshop
-        (full refund to your original payment method). Cancellations within 48 hours and no-shows are
-        non-refundable.
+        (full refund to your original payment method). PromptPay payments are refunded by bank transfer.
+        Cancellations within 48 hours and no-shows are non-refundable.
       </div>
       <div style={{ background: C.mist, borderRadius: 10, padding: "14px 16px", marginTop: 12 }}>
         <label style={{ display: "flex", gap: 12, cursor: "pointer", alignItems: "flex-start" }}>
@@ -1672,12 +1685,15 @@ function PaymentStep({ paymentMethod, onSelectMethod, agreedToTerms, onToggleTer
       {isOnlineMethod(paymentMethod) && (
         agreedToTerms ? (
           booking ? (
-            paymentMethod === "promptpay" ? (
+            isOmiseQrMethodKey(paymentMethod) ? (
               <OmiseQrPayment
-                key={`promptpay-${booking.total_price_thb}`}
+                key={`${paymentMethod}-${booking.total_price_thb}`}
                 bookingId={booking.booking_id}
                 amountLabel={amountLabel}
                 onSuccess={onOnlinePaymentSuccess}
+                sourceType={OMISE_QR_METHODS[paymentMethod].sourceType}
+                scanHint={OMISE_QR_METHODS[paymentMethod].hint}
+                methodLabel={OMISE_QR_METHODS[paymentMethod].label}
               />
             ) : paymentMethod === "stripe" ? (
               <StripeCardForm

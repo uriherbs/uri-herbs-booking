@@ -1,7 +1,7 @@
 // ============================================================
 // GET /api/payments/omise/config
 // ============================================================
-// Tells /book whether to show PromptPay, checked LIVE on the server
+// Tells /book which Omise QR methods to show, checked LIVE on the server
 // (not baked into the page at build time, so no rebuild is needed
 // after adding or changing keys in Vercel).
 //
@@ -11,7 +11,8 @@
 // ============================================================
 
 import { NextResponse } from 'next/server';
-import { isOmiseConfigured } from '@/lib/omise-server';
+import { isOmiseCheckoutEnabled, omiseLiveAllowed } from '@/lib/omise-server';
+import { enabledOmiseQrMethods } from '@/lib/omise-methods';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +28,11 @@ export async function GET() {
   const sec = process.env.OMISE_SECRET_KEY?.trim();
   return NextResponse.json(
     {
-      enabled: isOmiseConfigured(),
+      // false when only LIVE keys are set and OMISE_ALLOW_LIVE isn't
+      // 'true' (test mode only until go-live).
+      enabled: isOmiseCheckoutEnabled(),
+      methods: isOmiseCheckoutEnabled() ? enabledOmiseQrMethods() : [],
+      live_allowed: omiseLiveAllowed(),
       public_key_set: !!pub,
       public_key_mode: modeOf(pub, 'pkey_test_', 'pkey_'),
       secret_key_set: !!sec,
