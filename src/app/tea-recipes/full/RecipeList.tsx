@@ -11,7 +11,7 @@ import { C, FONT_DISPLAY } from '@/lib/theme';
 import YouTubeLite from './YouTubeLite';
 
 type Kind = 'fresh' | 'teabag';
-const LABEL: Record<Kind, string> = { fresh: '▶ Fresh herbs video', teabag: '▶ Tea bag video' };
+const LABEL: Record<Kind, string> = { fresh: '▶ Fresh herbs video', teabag: '▶ Dried tea video' };
 
 /** Recipe card image (one PDF page per recipe), e.g. /tea-recipes/05-happy-gut-harmony.webp */
 const cardSrc = (i: number, name: string) =>
@@ -57,7 +57,7 @@ export default function RecipeList({ recipes }: { recipes: Recipe[] }) {
                 <YouTubeLite
                   key={current[1]}
                   id={current[1]}
-                  title={`How to make ${r.name} (${current[0] === 'fresh' ? 'fresh herbs' : 'tea bag'})`}
+                  title={`How to make ${r.name} (${current[0] === 'fresh' ? 'fresh herbs' : 'dried tea'})`}
                   maxWidth={320}
                 />
                 <img
