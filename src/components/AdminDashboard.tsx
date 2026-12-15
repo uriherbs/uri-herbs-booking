@@ -59,6 +59,11 @@ function mapBooking(row) {
     notes: row.customer_notes || "",
     hasMinors: row.has_minors,
     price: row.total_price_thb,
+    // Travel-site booking: price is the platform's net payout. Net unknown
+    // (or an older booking that only has our list price) shows "unknown".
+    isOta: row.booking_source === "ota",
+    netUnknown: row.booking_source === "ota" && (!!row.net_unknown || row.retail_price_thb == null),
+    retail: row.retail_price_thb ?? null,
     couponCode: row.coupon_code || null,
     discount: row.discount_thb || 0,
     attendance: row.attendance_status,
@@ -327,10 +332,15 @@ function BookingRow({ booking, onUpdate, onCancel }) {
               </div>
             </div>
             <div>
-              <div style={{ fontFamily: "'DM Sans'", fontSize: 10, color: C.barkLight, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 2 }}>Total</div>
+              <div style={{ fontFamily: "'DM Sans'", fontSize: 10, color: C.barkLight, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 2 }}>{booking.isOta ? "Net" : "Total"}</div>
               <div style={{ fontFamily: "'Crimson Pro'", fontSize: 16, fontWeight: 700, color: C.gold }}>
-                ฿{booking.price.toLocaleString()}
+                {booking.netUnknown ? "unknown" : `฿${booking.price.toLocaleString()}`}
               </div>
+              {booking.isOta && booking.retail != null && (
+                <div style={{ fontFamily: "'DM Sans'", fontSize: 11, color: C.barkLight }}>
+                  guest paid ฿{Number(booking.retail).toLocaleString()}
+                </div>
+              )}
               {booking.couponCode && booking.discount > 0 && (
                 <div style={{ fontFamily: "'DM Sans'", fontSize: 11, color: C.sageDark }}>
                   {booking.couponCode} −฿{booking.discount.toLocaleString()}
@@ -614,8 +624,10 @@ export default function AdminDashboard({ adminName, onSignOut }) {
   const stats = useMemo(() => {
     const confirmed = bookings.filter(b => b.attendance !== "no_show");
     const totalGuests = confirmed.reduce((s, b) => s + b.guests, 0);
-    const totalRevenue = confirmed.reduce((s, b) => s + b.price, 0);
-    const paidRevenue = confirmed.filter(b => b.payment === "paid").reduce((s, b) => s + b.price, 0);
+    // Unknown travel-site net amounts are left out rather than guessed.
+    const known = confirmed.filter(b => !b.netUnknown);
+    const totalRevenue = known.reduce((s, b) => s + b.price, 0);
+    const paidRevenue = known.filter(b => b.payment === "paid").reduce((s, b) => s + b.price, 0);
     const arrivedGuests = confirmed.filter(b => b.attendance === "arrived").reduce((s, b) => s + b.guests, 0);
     return { bookingCount: confirmed.length, totalGuests, totalRevenue, paidRevenue, arrivedGuests };
   }, [bookings]);
