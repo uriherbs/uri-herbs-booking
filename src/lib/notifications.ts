@@ -413,6 +413,31 @@ export interface OwnerNotificationData extends BookingEmailData {
   customerPhone?: string;
   paymentMethod: string; // 'stripe' | 'paypal' | 'later' | ...
   ownerHeadline?: string; // small line under the workshop name, default "New booking · URI-…"
+  // Travel-site (OTA) booking: totalPriceThb is the platform's net payout.
+  ota?: { platform: string; netUnknown: boolean; retailThb: number | null };
+}
+
+const OTA_EMAIL_NAMES: Record<string, string> = {
+  klook: 'Klook', getyourguide: 'GetYourGuide', kkday: 'KKday', tripcom: 'Trip.com', guidestination: 'Guidestination',
+};
+
+/** Owner-email payment line. OTA: the real net payout, or "unknown" — never our list price. */
+function ownerPaymentLine(data: OwnerNotificationData): string {
+  if (data.ota) {
+    const name = OTA_EMAIL_NAMES[data.ota.platform] || 'the travel site';
+    const guest = data.ota.retailThb ? ` (guest paid ฿${Number(data.ota.retailThb).toLocaleString()})` : '';
+    if (data.ota.netUnknown) return `Net from ${name}: unknown${guest}`;
+    // Booking made before net amounts were recorded: the total is our list price.
+    if (data.ota.retailThb == null) return `Net from ${name}: unknown (our list price ฿${data.totalPriceThb.toLocaleString()})`;
+    return `Net from ${name}: ฿${data.totalPriceThb.toLocaleString()}${guest}`;
+  }
+  return `฿${data.totalPriceThb.toLocaleString()} — ${ownerPaymentLabel(data.paymentMethod)}`;
+}
+
+/** Builds the `ota` part of OwnerNotificationData from a bookings row. */
+function otaInfo(b: any): OwnerNotificationData['ota'] {
+  if (b?.booking_source !== 'ota') return undefined;
+  return { platform: b.ota_platform || '', netUnknown: !!b.net_unknown, retailThb: b.retail_price_thb ?? null };
 }
 
 function ownerPaymentLabel(method: string): string {
@@ -465,7 +490,7 @@ export function buildOwnerNotificationEmailHtml(data: OwnerNotificationData): st
         </tr></td>
         <tr><td style="padding:12px 16px; background-color:#FAF7F0;">
           <div style="font-size:10px; color:#8A7668; text-transform:uppercase; letter-spacing:1px;">Payment</div>
-          <div style="font-size:14px; color:#2D4639;">฿${data.totalPriceThb.toLocaleString()} — ${ownerPaymentLabel(data.paymentMethod)}</div>
+          <div style="font-size:14px; color:#2D4639;">${ownerPaymentLine(data)}</div>
           ${couponNote(data.couponCode, data.discountThb) ? `<div style="font-size:12px; color:#4A7050;">${couponNote(data.couponCode, data.discountThb)}</div>` : ''}
         </tr></td>
       </table>
@@ -487,7 +512,7 @@ ${formatDateLong(data.date)}, ${formatTime12(data.startTime)} – ${formatTime12
 
 Customer: ${data.customerName}
 ${data.customerPhone ? `Phone: ${data.customerPhone}\n` : ''}${data.customerEmail ? `Email: ${data.customerEmail}\n` : ''}
-Total: ฿${data.totalPriceThb.toLocaleString()} — ${ownerPaymentLabel(data.paymentMethod)}${couponNote(data.couponCode, data.discountThb) ? ` (${couponNote(data.couponCode, data.discountThb)})` : ''}
+Total: ${ownerPaymentLine(data)}${couponNote(data.couponCode, data.discountThb) ? ` (${couponNote(data.couponCode, data.discountThb)})` : ''}
 `.trim();
 }
 
@@ -596,7 +621,7 @@ export async function sendBookingConfirmationEmails(db: any, bookingId: string):
   const { data: booking, error: fetchError } = await db
     .from('bookings')
     .select(
-      'booking_ref, customer_name, customer_email, customer_phone, slot_date, start_time, end_time, num_participants, instructor_group, is_private, total_price_thb, coupon_id, coupon_code, discount_thb, payment_method, payment_status, cancel_token, packages ( name, slug )'
+      'booking_ref, customer_name, customer_email, customer_phone, slot_date, start_time, end_time, num_participants, instructor_group, is_private, total_price_thb, coupon_id, coupon_code, discount_thb, payment_method, payment_status, cancel_token, booking_source, ota_platform, retail_price_thb, net_unknown, packages ( name, slug )'
     )
     .eq('id', bookingId)
     .single();
@@ -626,6 +651,7 @@ export async function sendBookingConfirmationEmails(db: any, bookingId: string):
     customerEmail: booking.customer_email || undefined,
     customerPhone: booking.customer_phone || undefined,
     paymentMethod: effectivePaymentMethod(booking),
+    ota: otaInfo(booking),
     cancelUrl: booking.cancel_token ? `${SITE_URL}/cancel/${booking.cancel_token}` : undefined,
     rescheduleUrl: booking.cancel_token ? `${SITE_URL}/reschedule/${booking.cancel_token}` : undefined,
   };
@@ -837,7 +863,7 @@ export async function sendRescheduleEmails(
   const { data: booking, error } = await db
     .from('bookings')
     .select(
-      'booking_ref, customer_name, customer_email, customer_phone, slot_date, start_time, end_time, num_participants, instructor_group, is_private, total_price_thb, coupon_code, discount_thb, payment_method, payment_status, cancel_token, packages ( name, slug )'
+      'booking_ref, customer_name, customer_email, customer_phone, slot_date, start_time, end_time, num_participants, instructor_group, is_private, total_price_thb, coupon_code, discount_thb, payment_method, payment_status, cancel_token, booking_source, ota_platform, retail_price_thb, net_unknown, packages ( name, slug )'
     )
     .eq('id', bookingId)
     .single();
@@ -867,6 +893,7 @@ export async function sendRescheduleEmails(
     customerEmail: booking.customer_email || undefined,
     customerPhone: booking.customer_phone || undefined,
     paymentMethod: effectivePaymentMethod(booking),
+    ota: otaInfo(booking),
     cancelUrl: booking.cancel_token ? `${SITE_URL}/cancel/${booking.cancel_token}` : undefined,
     rescheduleUrl: booking.cancel_token ? `${SITE_URL}/reschedule/${booking.cancel_token}` : undefined,
     headline: 'Booking Rescheduled!',

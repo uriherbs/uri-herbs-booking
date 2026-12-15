@@ -85,7 +85,8 @@ function buildEvent(b: any) {
   const icon = pkg?.calendar_type === 'aromatherapy' ? '❋' : '🌿';
   const guests = `${b.num_participants} guest${b.num_participants === 1 ? '' : 's'}`;
   const unpaid = b.payment_status !== 'paid';
-  const amount = `฿${Number(b.total_price_thb).toLocaleString()}`;
+  const otaNetUnknown = b.booking_source === 'ota' && (!!b.net_unknown || b.retail_price_thb == null);
+  const amount = otaNetUnknown ? '(net unknown)' : `฿${Number(b.total_price_thb).toLocaleString()}${b.booking_source === 'ota' ? ' net' : ''}`;
   const paidVia = (b.payment_method === 'transfer' || isPaidOnline(b.payment_method)) ? ` (${paymentMethodLabel(b.payment_method)})` : '';
   // Agency booking: the AGENCY pays the shop (online / bank transfer) —
   // staff must not collect money from the guests.
@@ -141,7 +142,7 @@ export async function syncBookingToCalendar(db: any, bookingId: string): Promise
   try {
     const { data: b, error } = await db
       .from('bookings')
-      .select('id, booking_ref, status, customer_name, customer_email, customer_phone, customer_notes, slot_date, start_time, end_time, num_participants, instructor_group, is_private, has_minors, total_price_thb, payment_status, payment_method, booking_source, agency_id, agency_pay_deadline, payment_due_date, agencies ( company_name, contact_name, email, phone ), packages ( name, calendar_type )')
+      .select('id, booking_ref, status, customer_name, customer_email, customer_phone, customer_notes, slot_date, start_time, end_time, num_participants, instructor_group, is_private, has_minors, total_price_thb, retail_price_thb, net_unknown, payment_status, payment_method, booking_source, agency_id, agency_pay_deadline, payment_due_date, agencies ( company_name, contact_name, email, phone ), packages ( name, calendar_type )')
       .eq('id', bookingId)
       .single();
     if (error || !b) {

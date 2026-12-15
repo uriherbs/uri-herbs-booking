@@ -338,6 +338,10 @@ export interface AdminBookingRow {
   customer_notes: string | null;
   has_minors: boolean;
   total_price_thb: number;
+  booking_source?: string | null;
+  ota_platform?: string | null;
+  retail_price_thb?: number | null;
+  net_unknown?: boolean;
   status: string;
   attendance_status: 'pending' | 'arrived' | 'no_show';
   payment_status: 'unpaid' | 'paid';
@@ -382,7 +386,7 @@ export function useAdminDayData(date: string | null) {
             id, booking_ref, slot_date, start_time, end_time, num_participants,
             instructor_group, is_private, customer_name, customer_email, customer_phone,
             customer_notes, has_minors, total_price_thb, coupon_code, discount_thb, status,
-            attendance_status, payment_status,
+            attendance_status, payment_status, booking_source, ota_platform, retail_price_thb, net_unknown,
             packages ( name, slug, duration_minutes, calendar_type )
           `)
           .eq('slot_date', date)

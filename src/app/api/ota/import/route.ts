@@ -7,7 +7,8 @@
 // Auth: header "x-import-secret" must equal OTA_IMPORT_SECRET.
 //
 // New booking  → ota_create_booking() (paid, source 'ota', no customer
-//                email), shop email "New booking", Google Calendar event.
+//                email), then the platform's net payout is recorded
+//                (src/lib/ota-net.ts), shop email "New booking", Google Calendar event.
 // Cancellation → the matching booking is cancelled, seats freed, shop
 //                cancellation email, calendar event removed.
 // Anything the rules can't handle safely (unknown package, slot full,
@@ -29,6 +30,7 @@ import {
   OWNER_EMAIL,
 } from '@/lib/notifications';
 import { syncBookingToCalendar } from '@/lib/google-calendar';
+import { otaAmounts } from '@/lib/ota-net';
 
 function esc(s: string) {
   return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -227,6 +229,19 @@ export async function POST(request: NextRequest) {
   // Phone is set after insert (like the SimplyBook import) so no WhatsApp
   // message is queued to the OTA customer.
   if (p.phone) await db.from('bookings').update({ customer_phone: p.phone }).eq('id', row.booking_id);
+
+  // Record what the platform really pays (src/lib/ota-net.ts), not our list
+  // price: total_price_thb = net payout, retail_price_thb = guest's price.
+  // Unknown net → total 0 + net_unknown, shown as "unknown" everywhere.
+  const { data: created } = await db.from('bookings').select('total_price_thb').eq('id', row.booking_id).single();
+  const listTotal = Number(created?.total_price_thb) || 0;
+  const amounts = otaAmounts(p.platform, listTotal, p.price);
+  const { error: amountErr } = await db.from('bookings').update({
+    total_price_thb: amounts.netThb ?? 0,
+    retail_price_thb: amounts.grossThb,
+    net_unknown: amounts.netThb == null,
+  }).eq('id', row.booking_id);
+  if (amountErr) console.error(`ota-import: net amount not saved for ${row.booking_ref}:`, amountErr.message);
 
   await sendBookingConfirmationEmails(db, row.booking_id).catch((err) =>
     console.error(`ota-import: shop email failed for ${row.booking_ref}:`, err?.message)
