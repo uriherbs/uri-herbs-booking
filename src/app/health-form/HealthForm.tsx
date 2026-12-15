@@ -27,10 +27,15 @@ function detectLang(): Lang {
 
 export default function HealthForm() {
   const [lang, setLang] = useState<Lang>('en');
-  useEffect(() => setLang(detectLang()), []);
+  // Language and today's date are set in the browser: the page is
+  // prerendered at build time, so neither can be baked into the HTML.
+  useEffect(() => {
+    setLang(detectLang());
+    setWorkshopDate(bangkokToday());
+  }, []);
   const t = HEALTH_FORM_TEXT[lang];
 
-  const [workshopDate, setWorkshopDate] = useState(bangkokToday());
+  const [workshopDate, setWorkshopDate] = useState('');
   const [medical, setMedical] = useState<YesNo>(null);
   const [medicalDetails, setMedicalDetails] = useState('');
   const [blood, setBlood] = useState<YesNo>(null);
