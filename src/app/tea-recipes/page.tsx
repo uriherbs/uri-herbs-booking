@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   title: 'Free Thai Herbal Tea Recipes',
   description: TEA_RECIPES.subtitle,
   alternates: { canonical: `/${TEA_RECIPES.slug}` },
-  openGraph: { title: TEA_RECIPES.title, description: TEA_RECIPES.subtitle, images: [TEA_RECIPES.heroImage] },
+  openGraph: { title: TEA_RECIPES.title, description: TEA_RECIPES.subtitle, images: ['/tea-recipes/hero.jpg'] },
 };
 
 export default function TeaRecipesPage() {

@@ -81,7 +81,10 @@ export async function POST(request: NextRequest) {
 
   const name = clean(body.name, 120);
   const email = clean(body.email, 200).toLowerCase();
-  const phone = clean(body.phone, 40);
+  // WeChat ID (form v2, 2026-12-18) is kept in the phone column as "WeChat: <id>"
+  // so it shows in Admin → Leads and the CSV without a database change.
+  const wechat = clean(body.wechat, 60);
+  const phone = clean(body.phone, 40) || (wechat ? `WeChat: ${wechat}` : '');
   const country = clean(body.country, 80);
   const consent = body.consent === true;
 
@@ -144,8 +147,9 @@ export async function POST(request: NextRequest) {
     landing: page.slug,
     name,
     email,
-    phone: phone || null,
-    country: country || null,
+    // A returning guest who leaves these empty keeps what they gave before.
+    ...(phone || !existing ? { phone: phone || null } : {}),
+    ...(country || !existing ? { country: country || null } : {}),
     source: src,
     tags,
     utm_source: clean(body.utm_source, 80) || null,
