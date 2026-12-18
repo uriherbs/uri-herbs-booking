@@ -200,19 +200,20 @@ export default function LeadLandingPage({ config }: { config: LandingPageConfig 
         </div>
       </section>
 
-      {/* 2. Welcome video (9:16). Owner 2026-12-18: the "coming soon" placeholder is hidden;
-            the section shows again as soon as config.welcomeVideoId is set. */}
+      {/* 2. Welcome video (vertical 9:16, Mali). Click-to-load: only a thumbnail until tapped,
+            then the youtube-nocookie player. Without a video id the section is hidden
+            (or shows "coming soon" when SHOW_VIDEO_PLACEHOLDER is true). */}
       {(config.welcomeVideoId || SHOW_VIDEO_PLACEHOLDER) && (
       <section className="lp-wrap" style={{ paddingTop: 36, paddingBottom: 8 }}>
-        <div style={{ maxWidth: 320, margin: '0 auto' }}>
+        <h2 style={{ fontFamily: FONT_DISPLAY, fontSize: 26, fontWeight: 700, textAlign: 'center', margin: '0 0 14px', color: C.forest }}>A short welcome from Mali</h2>
+        <div style={{ maxWidth: 300, margin: '0 auto' }}>
           {config.welcomeVideoId ? (
-            <YouTubeLite id={config.welcomeVideoId} title="Welcome to Uri Herbs Workshop" maxWidth={320} />
+            <YouTubeLite id={config.welcomeVideoId} title="A short welcome from Mali" maxWidth={300} />
           ) : (
             <div style={{ aspectRatio: '9/16', borderRadius: 18, background: C.sageLight, border: `1px solid ${C.sand}`, display: 'grid', placeItems: 'center', textAlign: 'center', padding: 20, color: C.bark }}>
               <div>
                 <div style={{ fontSize: 34 }} aria-hidden>🎬</div>
-                <div style={{ fontFamily: FONT_DISPLAY, fontSize: 20, fontWeight: 700, marginTop: 6, color: C.forest }}>A short welcome from Mali</div>
-                <div style={{ fontSize: 14, marginTop: 4 }}>Video coming soon</div>
+                <div style={{ fontSize: 15, marginTop: 6 }}>Video coming soon</div>
               </div>
             </div>
           )}

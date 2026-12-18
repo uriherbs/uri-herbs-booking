@@ -144,7 +144,7 @@ export const TEA_RECIPES: LandingPageConfig = {
     { name: "Siam Floral Whisper", tagline: "Thai flowers to cool the body and soothe the heart", videoFresh: "mZiGHsV1jPs", videoTeaBag: "Q5ckwAVv9yM" },
   ],
   recipesPageUrl: RECIPES_PAGE_PATH,
-  welcomeVideoId: null,
+  welcomeVideoId: 'sU0rUo1jhMQ', // Mali's welcome video (vertical 9:16), owner 2026-12-18
   tiles: ['13 recipes', 'Fresh & dried versions', 'How-to videos'],
   footerLine: 'Nature provides. You create.',
 };
