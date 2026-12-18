@@ -214,7 +214,7 @@ export const privacyDoc: LegalDoc = {
         { type: 'list', items: [
           ['Name, email address, phone number'],
           ['Number of participants, workshop selection, preferred date/time'],
-          ['Allergy or health information, only if you choose to write it in the "Special Requests" box. This is sensitive personal data under the PDPA: by sharing it, you give us your explicit consent to use it solely to keep you safe during the workshop. You can withdraw this consent at any time by contacting us.'],
+          ['Allergy or health information, only if you choose to write it in the "Special Requests" box or fill in our health & allergy questionnaire at the workshop. This is sensitive personal data under the PDPA: by sharing it, you give us your explicit consent to use it solely to keep you safe during the workshop, never for marketing. You can withdraw this consent at any time by contacting us.'],
           ['Payment information (processed securely by Stripe/PayPal; we do not store your full card details)'],
         ] },
       ],
@@ -267,7 +267,8 @@ export const privacyDoc: LegalDoc = {
         { type: 'paragraph', runs: [
           'We retain booking records for 5 years to comply with Thai accounting and legal record-keeping ' +
           'requirements, after which they are deleted or anonymized. Allergy or health information is ' +
-          'deleted once it is no longer needed for your workshop.',
+          'deleted once it is no longer needed for your workshop; answers to the health & allergy questionnaire ' +
+          'are deleted automatically 30 days after they are submitted.',
         ] },
       ],
     },

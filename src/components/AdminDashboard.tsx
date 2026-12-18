@@ -867,6 +867,20 @@ export default function AdminDashboard({ adminName, onSignOut }) {
             Leads
           </Link>
           <Link
+            href="/admin/health"
+            title="Guest health & allergy forms"
+            style={{
+              background: "rgba(255,255,255,0.12)", borderRadius: 20,
+              padding: "6px 12px",
+              display: "flex", alignItems: "center", gap: 6,
+              fontFamily: "'DM Sans'", fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,0.85)", whiteSpace: "nowrap",
+            }}>
+            <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 21s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 11c0 5.5-7 10-7 10z" />
+            </svg>
+            Health forms
+          </Link>
+          <Link
             href="/admin/partners"
             title="Partners (influencers)"
             style={{
