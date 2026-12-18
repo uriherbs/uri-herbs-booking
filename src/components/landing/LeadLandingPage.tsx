@@ -35,6 +35,7 @@ type GiftData = {
 };
 
 const TILE_ICONS = ['🍵', '🌿', '▶'];
+const SHOW_VIDEO_PLACEHOLDER = false; // true = show the "video coming soon" box while there is no video
 
 export default function LeadLandingPage({ config }: { config: LandingPageConfig }) {
   const [name, setName] = useState('');
@@ -110,6 +111,18 @@ export default function LeadLandingPage({ config }: { config: LandingPageConfig 
             background-image: linear-gradient(90deg, rgba(24,38,30,0) 28%, rgba(24,38,30,0.62) 55%, rgba(24,38,30,0.7) 100%), url(${config.heroImage}); }
           .lp-hero-inner { margin-left: auto; }
         }
+        .lp-badge { position: absolute; top: 8px; right: 12px; z-index: 2; width: 70px; height: 70px; border-radius: 50%;
+          background: #F8F1E2; color: ${C.forest}; display: grid; place-content: center; text-align: center; transform: rotate(-10deg);
+          box-shadow: 0 6px 18px rgba(0,0,0,0.25), inset 0 0 0 3px #F8F1E2, inset 0 0 0 4.5px ${C.forest}; line-height: 1; pointer-events: none; }
+        .lp-badge b { font-family: ${FONT_DISPLAY}; font-size: 21px; letter-spacing: 1.5px; }
+        .lp-badge span { font-size: 10.5px; font-weight: 700; margin-top: 3px; }
+        @media (min-width: 900px) {
+          .lp-badge { top: 44px; right: max(28px, calc((100vw - 1040px) / 2 - 120px)); width: 112px; height: 112px; }
+          .lp-badge b { font-size: 34px; } .lp-badge span { font-size: 15px; margin-top: 5px; }
+        }
+        /* 2. room under the form so the floating WhatsApp button (bottom-right) covers nothing */
+        .lp-card { padding: 18px 16px 72px; }
+        @media (min-width: 900px) { .lp-card { padding: 20px 18px 22px; } }
         .lp-input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid ${C.sand}; font-family: ${FONT_BODY}; font-size: 16px; color: ${C.forest}; background: #fff; outline: none; box-sizing: border-box; }
         .lp-input:focus { border-color: ${C.sage}; box-shadow: 0 0 0 3px ${C.sageLight}; }
         .lp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 16px 22px; border-radius: 999px; border: none; font-family: ${FONT_BODY}; font-size: 16.5px; font-weight: 700; cursor: pointer; text-decoration: none; box-sizing: border-box; }
@@ -120,6 +133,7 @@ export default function LeadLandingPage({ config }: { config: LandingPageConfig 
 
       {/* 1. Hero: photo, headline, form */}
       <section className="lp-hero">
+        <div className="lp-badge" aria-hidden><b>FREE</b><span>13 recipes</span></div>
         <div className="lp-wrap">
           <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 9, textDecoration: 'none', color: '#fff', marginBottom: 16 }}>
             <img src="/uri-herbs-logo.jpg" alt="" width={34} height={34} style={{ borderRadius: '50%' }} />
@@ -131,7 +145,7 @@ export default function LeadLandingPage({ config }: { config: LandingPageConfig 
               <p className="lp-sub">{config.subtitle}</p>
             </div>
 
-            <div id="lp-card" style={{ background: 'rgba(255,255,255,0.96)', borderRadius: 20, padding: '18px 16px', boxShadow: '0 14px 40px rgba(20,30,24,0.25)', scrollMarginTop: 16 }}>
+            <div id="lp-card" className="lp-card" style={{ background: 'rgba(255,255,255,0.96)', borderRadius: 20, boxShadow: '0 14px 40px rgba(20,30,24,0.25)', scrollMarginTop: 16 }}>
               {(tracking.src || '').toLowerCase().startsWith('shop-cn') && <RedNoteBox />}
               {status === 'done' ? (
                 <Gift
@@ -176,7 +190,7 @@ export default function LeadLandingPage({ config }: { config: LandingPageConfig 
                   <button type="submit" className="lp-btn" disabled={status === 'sending'} style={{ background: C.forest, color: C.white, opacity: status === 'sending' ? 0.7 : 1 }}>
                     {status === 'sending' ? 'Sending…' : 'Get the recipes'}
                   </button>
-                  <p style={{ margin: 0, fontSize: 13, lineHeight: 1.45, color: C.barkLight, textAlign: 'center' }}>
+                  <p style={{ margin: '0 auto', maxWidth: 250, fontSize: 13, lineHeight: 1.45, color: C.barkLight, textAlign: 'center' }}>
                     Already signed up? Enter your email to open the recipes again.
                   </p>
                 </form>
@@ -186,7 +200,9 @@ export default function LeadLandingPage({ config }: { config: LandingPageConfig 
         </div>
       </section>
 
-      {/* 2. Welcome video (9:16) */}
+      {/* 2. Welcome video (9:16). Owner 2026-12-18: the "coming soon" placeholder is hidden;
+            the section shows again as soon as config.welcomeVideoId is set. */}
+      {(config.welcomeVideoId || SHOW_VIDEO_PLACEHOLDER) && (
       <section className="lp-wrap" style={{ paddingTop: 36, paddingBottom: 8 }}>
         <div style={{ maxWidth: 320, margin: '0 auto' }}>
           {config.welcomeVideoId ? (
@@ -202,9 +218,10 @@ export default function LeadLandingPage({ config }: { config: LandingPageConfig 
           )}
         </div>
       </section>
+      )}
 
       {/* 3. Tiles */}
-      <section className="lp-wrap" style={{ paddingTop: 24, paddingBottom: 36, maxWidth: 560 }}>
+      <section className="lp-wrap" style={{ paddingTop: 36, paddingBottom: 36, maxWidth: 560 }}>
         <ul className="lp-tiles">
           {config.tiles.map((t, i) => (
             <li key={t} className="lp-tile">
