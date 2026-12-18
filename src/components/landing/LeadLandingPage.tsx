@@ -195,6 +195,7 @@ export default function LeadLandingPage({ config }: { config: LandingPageConfig 
                   </p>
                 </form>
               )}
+              <ShareButton />
             </div>
           </div>
         </div>
@@ -239,6 +240,72 @@ export default function LeadLandingPage({ config }: { config: LandingPageConfig 
         <Link href="/" style={{ display: 'inline-block', marginTop: 10, fontSize: 13, color: C.barkLight }}>uriherbs.com</Link>
       </footer>
     </main>
+  );
+}
+
+// "Share with a friend" (owner 2026-12-18). Phones: the system share sheet
+// (Web Share API). Desktop, or no share support: copy the link instead.
+const SHARE = {
+  url: 'https://www.uriherbs.com/tea-recipes',
+  title: 'Free Thai Herbal Tea Recipes',
+  text: '13 free recipes from Uri Herbs Workshop in Chiang Mai',
+};
+
+function ShareButton() {
+  const [copied, setCopied] = useState(false);
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(SHARE.url);
+    } catch {
+      // Older browsers / no clipboard permission: select-and-copy fallback.
+      const t = document.createElement('textarea');
+      t.value = SHARE.url;
+      t.setAttribute('readonly', '');
+      t.style.position = 'fixed';
+      t.style.opacity = '0';
+      document.body.appendChild(t);
+      t.select();
+      try { document.execCommand('copy'); } catch { /* ignore */ }
+      document.body.removeChild(t);
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  }
+
+  async function share() {
+    const isPhone = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+    if (isPhone && typeof navigator.share === 'function') {
+      try {
+        await navigator.share(SHARE);
+        return;
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return; // guest closed the share sheet
+      }
+    }
+    await copyLink();
+  }
+
+  return (
+    <div style={{ textAlign: 'center', marginTop: 12 }}>
+      <button
+        type="button"
+        onClick={share}
+        style={{
+          display: 'inline-flex', alignItems: 'center', gap: 7, background: 'none', border: `1.5px solid ${C.sand}`,
+          borderRadius: 999, padding: '7px 14px', fontFamily: FONT_BODY, fontSize: 13.5, fontWeight: 600, color: C.sageDark, cursor: 'pointer',
+        }}
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
+          <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
+        </svg>
+        {copied ? 'Link copied' : 'Share with a friend'}
+      </button>
+      <span role="status" aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+        {copied ? 'Link copied' : ''}
+      </span>
+    </div>
   );
 }
 

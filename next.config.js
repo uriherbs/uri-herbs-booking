@@ -33,6 +33,9 @@ const nextConfig = {
       // (301/308) so Google moves their ranking to the new pages instead
       // of dropping them as "not found".
       { source: '/tea', destination: '/workshops/tea-blending', permanent: true },
+      // Short, easy-to-say address for the free recipes page (owner 2026-12-18).
+      // /tea stays on the workshop page above: Google still lists it there.
+      { source: '/tea-free', destination: '/tea-recipes', permanent: true },
       { source: '/inhaler', destination: '/workshops/ya-dom-inhaler', permanent: true },
       { source: '/yadom', destination: '/workshops/ya-dom-inhaler', permanent: true },
       { source: '/massage', destination: '/workshops/herbal-massage-ball', permanent: true },
