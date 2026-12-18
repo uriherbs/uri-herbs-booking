@@ -11,7 +11,7 @@ import { C, FONT_BODY } from '@/lib/theme';
 
 export function TeaRecipesStrip() {
   return (
-    <section style={{ maxWidth: 1000, margin: '0 auto', padding: '8px 20px 0' }}>
+    <section style={{ maxWidth: 1000, margin: '0 auto', padding: '10px 20px 28px' }}>
       <div
         style={{
           display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '10px 16px',
