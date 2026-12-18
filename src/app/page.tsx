@@ -21,6 +21,7 @@ import { VideoMoment } from '@/components/home/VideoMoment';
 import { ReviewsSection } from '@/components/home/ReviewsSection';
 import { GetInTouch } from '@/components/home/GetInTouch';
 import { VisitUs } from '@/components/home/VisitUs';
+import { TeaRecipesStrip } from '@/components/home/TeaRecipesStrip';
 import { C, FONT_IMPORT, FONT_BODY } from '@/lib/theme';
 import { LocalBusinessJsonLd } from '@/components/seo/LocalBusinessJsonLd';
 import PromoBanner from '@/components/PromoBanner';
@@ -58,6 +59,7 @@ export default function Home() {
       <PromoBanner />
       <main>
         <Hero />
+        <TeaRecipesStrip />
         <WorkshopCircles />
         <Intro />
         <VideoMoment />

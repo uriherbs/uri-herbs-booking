@@ -37,7 +37,18 @@ const NAV_LINKS = [
   { href: '/', label: 'Home' },
   { href: '/contact', label: 'Contact' },
   { href: '/blog', label: 'Blog' },
+  // Owner 2026-12-18: make the free recipes lead page easy to find.
+  { href: '/tea-recipes', label: 'Free Tea Recipes', icon: true },
 ];
+
+// Small line gift icon (same stroke style as the menu icons).
+const GiftSVG = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ flexShrink: 0 }}>
+    <rect x="3" y="8" width="18" height="4" rx="1" />
+    <path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+    <path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5" />
+  </svg>
+);
 
 const MenuSVG = ({ color = C.forest }) => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round">
@@ -117,8 +128,9 @@ export default function SiteHeader() {
               key={l.href}
               href={l.href}
               className="site-nav-link"
-              style={{ fontFamily: "'DM Sans'", fontSize: 14, fontWeight: 600, color: isActive(l.href) ? C.sage : C.bark }}
+              style={{ fontFamily: "'DM Sans'", fontSize: 14, fontWeight: 600, color: isActive(l.href) ? C.sage : C.bark, display: 'inline-flex', alignItems: 'center', gap: 6 }}
             >
+              {l.icon && <GiftSVG />}
               {l.label}
             </Link>
           ))}
@@ -149,8 +161,10 @@ export default function SiteHeader() {
                 fontFamily: "'DM Sans'", fontSize: 15, fontWeight: 600,
                 color: isActive(l.href) ? C.sage : C.forest,
                 padding: '12px 4px', borderBottom: `1px solid ${C.sand}`, textDecoration: 'none',
+                display: 'flex', alignItems: 'center', gap: 8,
               }}
             >
+              {l.icon && <GiftSVG />}
               {l.label}
             </Link>
           ))}
