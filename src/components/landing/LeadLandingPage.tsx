@@ -7,12 +7,14 @@
 // owner request 2026-11-04). All copy comes from a LandingPageConfig
 // in src/lib/landing-pages.ts — this file holds only layout + form.
 //
-// Built for a phone at an event: one column, big tap targets, the
-// form near the top, and the gift (coupon + PDF) shown on screen the
-// moment the form is sent, not only by email.
-//
-// No site header/nav on purpose — a landing page has one job. Logo
-// links home; footer has the booking link, map and Instagram.
+// v2 (owner 2026-12-18): one calm page with one job, collecting emails.
+//   1. Hero: full-width photo, headline + subline + the form above the fold
+//   2. A 9:16 welcome-video spot (config.welcomeVideoId; "coming soon" until set)
+//   3. Three small tiles
+//   4. Footer line
+// Form: name, email, WeChat ID (optional), consent, one button. The signup
+// API and the gift email are unchanged; the gift (videos, PDF, code) still
+// replaces the form on screen once it is sent.
 // ============================================================
 
 import { useEffect, useState } from 'react';
@@ -20,11 +22,10 @@ import Link from 'next/link';
 import { REDNOTE, type LandingPageConfig } from '@/lib/landing-pages';
 import { EMAIL_RE, suggestEmail } from '@/lib/email-typos';
 import { C, FONT_DISPLAY, FONT_BODY, FONT_IMPORT } from '@/lib/theme';
+import YouTubeLite from '@/app/tea-recipes/full/YouTubeLite';
 
 const CONSENT_TEXT =
   'Send me the recipes and occasional news and offers from Uri Herbs Workshop. I can unsubscribe at any time.';
-const MAPS_URL =
-  'https://www.google.com/maps/search/?api=1&query=Uri%20Herbs%20Workshop&query_place_id=ChIJxecF1bQ72jAREMxTp8PDykE';
 
 type Status = 'idle' | 'sending' | 'done';
 type GiftData = {
@@ -33,11 +34,13 @@ type GiftData = {
   coupon: { code: string; percent: number; forFriend: boolean; validUntil: string; line: string } | null;
 };
 
+const TILE_ICONS = ['🍵', '🌿', '▶'];
+const SHOW_VIDEO_PLACEHOLDER = false; // true = show the "video coming soon" box while there is no video
+
 export default function LeadLandingPage({ config }: { config: LandingPageConfig }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [country, setCountry] = useState('');
+  const [wechat, setWechat] = useState('');
   const [consent, setConsent] = useState(false);
   const [company, setCompany] = useState(''); // honeypot
   const [status, setStatus] = useState<Status>('idle');
@@ -75,7 +78,7 @@ export default function LeadLandingPage({ config }: { config: LandingPageConfig 
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          landing: config.slug, name, email, phone, country, consent, consentText: CONSENT_TEXT, company, confirmEmail, ...tracking,
+          landing: config.slug, name, email, wechat, consent, consentText: CONSENT_TEXT, company, confirmEmail, ...tracking,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -83,7 +86,7 @@ export default function LeadLandingPage({ config }: { config: LandingPageConfig 
       setSentTo(data.email || email.trim().toLowerCase());
       setGift(data.gift || null);
       setStatus('done');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      document.getElementById('lp-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err: any) {
       setError(err.message);
       setStatus('idle');
@@ -93,73 +96,72 @@ export default function LeadLandingPage({ config }: { config: LandingPageConfig 
   return (
     <main style={{ background: C.parchment, minHeight: '100vh', fontFamily: FONT_BODY, color: C.forest }}>
       <style>{`${FONT_IMPORT}
-        .lp-wrap { max-width: 1040px; margin: 0 auto; padding: 0 18px; }
-        .lp-grid { display: grid; gap: 22px; grid-template-columns: 1fr; grid-template-areas: 'text' 'form' 'img'; align-items: start; }
-        .lp-text { grid-area: text; } .lp-form { grid-area: form; } .lp-img { grid-area: img; }
-        @media (min-width: 900px) { .lp-grid { grid-template-columns: 1.05fr 1fr; grid-template-areas: 'text form' 'img form'; column-gap: 44px; row-gap: 18px; } .lp-hero-img { aspect-ratio: 4/5 !important; } }
-        .lp-input { width: 100%; padding: 14px 14px; border-radius: 12px; border: 1.5px solid ${C.sand}; font-family: ${FONT_BODY}; font-size: 16px; color: ${C.forest}; background: #fff; outline: none; box-sizing: border-box; }
+        .lp-wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; box-sizing: border-box; }
+        .lp-hero {
+          position: relative; background-color: #8a6a4a;
+          background-image: linear-gradient(180deg, rgba(24,38,30,0.62) 0%, rgba(24,38,30,0.30) 26%, rgba(24,38,30,0) 46%), url(${config.heroImage});
+          background-size: cover; background-position: center bottom;
+          padding: 14px 0 min(46vw, 260px);
+        }
+        .lp-hero-inner { display: grid; gap: 16px; max-width: 460px; }
+        .lp-h1 { font-family: ${FONT_DISPLAY}; font-size: clamp(30px, 8.2vw, 50px); line-height: 1.06; margin: 0; color: #fff; text-wrap: balance; text-shadow: 0 2px 18px rgba(0,0,0,0.35); }
+        .lp-sub { font-size: 17px; line-height: 1.5; margin: 8px 0 0; color: rgba(255,255,255,0.95); text-shadow: 0 1px 10px rgba(0,0,0,0.4); }
+        @media (min-width: 900px) {
+          .lp-hero { padding: 28px 0 72px; min-height: 92vh; background-position: center 78%; box-sizing: border-box;
+            background-image: linear-gradient(90deg, rgba(24,38,30,0) 28%, rgba(24,38,30,0.62) 55%, rgba(24,38,30,0.7) 100%), url(${config.heroImage}); }
+          .lp-hero-inner { margin-left: auto; }
+        }
+        .lp-badge { position: absolute; top: 8px; right: 12px; z-index: 2; width: 70px; height: 70px; border-radius: 50%;
+          background: #F8F1E2; color: ${C.forest}; display: grid; place-content: center; text-align: center; transform: rotate(-10deg);
+          box-shadow: 0 6px 18px rgba(0,0,0,0.25), inset 0 0 0 3px #F8F1E2, inset 0 0 0 4.5px ${C.forest}; line-height: 1; pointer-events: none; }
+        .lp-badge b { font-family: ${FONT_DISPLAY}; font-size: 21px; letter-spacing: 1.5px; }
+        .lp-badge span { font-size: 10.5px; font-weight: 700; margin-top: 3px; }
+        @media (min-width: 900px) {
+          .lp-badge { top: 44px; right: max(28px, calc((100vw - 1040px) / 2 - 120px)); width: 112px; height: 112px; }
+          .lp-badge b { font-size: 34px; } .lp-badge span { font-size: 15px; margin-top: 5px; }
+        }
+        /* 2. room under the form so the floating WhatsApp button (bottom-right) covers nothing */
+        .lp-card { padding: 18px 16px 72px; }
+        @media (min-width: 900px) { .lp-card { padding: 20px 18px 22px; } }
+        .lp-input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid ${C.sand}; font-family: ${FONT_BODY}; font-size: 16px; color: ${C.forest}; background: #fff; outline: none; box-sizing: border-box; }
         .lp-input:focus { border-color: ${C.sage}; box-shadow: 0 0 0 3px ${C.sageLight}; }
-        .lp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 16px 22px; border-radius: 999px; border: none; font-family: ${FONT_BODY}; font-size: 16px; font-weight: 700; cursor: pointer; text-decoration: none; box-sizing: border-box; }
+        .lp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 16px 22px; border-radius: 999px; border: none; font-family: ${FONT_BODY}; font-size: 16.5px; font-weight: 700; cursor: pointer; text-decoration: none; box-sizing: border-box; }
         .lp-btn:focus-visible, .lp-input:focus-visible { outline: 3px solid ${C.gold}; outline-offset: 2px; }
+        .lp-tiles { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .lp-tile { background: ${C.white}; border: 1px solid ${C.sand}; border-radius: 16px; padding: 16px 8px; text-align: center; display: grid; gap: 6px; font-size: 14px; font-weight: 600; line-height: 1.3; }
       `}</style>
 
-      {/* Logo bar */}
-      <div className="lp-wrap" style={{ paddingTop: 18, paddingBottom: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: C.forest }}>
-          <img src="/uri-herbs-logo.jpg" alt="Uri Herbs Workshop" width={40} height={40} style={{ borderRadius: '50%' }} />
-          <span style={{ fontFamily: FONT_DISPLAY, fontSize: 20, fontWeight: 700 }}>Uri Herbs Workshop</span>
-        </Link>
-      </div>
+      {/* 1. Hero: photo, headline, form */}
+      <section className="lp-hero">
+        <div className="lp-badge" aria-hidden><b>FREE</b><span>13 recipes</span></div>
+        <div className="lp-wrap">
+          <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 9, textDecoration: 'none', color: '#fff', marginBottom: 16 }}>
+            <img src="/uri-herbs-logo.jpg" alt="" width={34} height={34} style={{ borderRadius: '50%' }} />
+            <span style={{ fontFamily: FONT_DISPLAY, fontSize: 18, fontWeight: 700, textShadow: '0 1px 8px rgba(0,0,0,0.4)' }}>Uri Herbs Workshop</span>
+          </Link>
+          <div className="lp-hero-inner">
+            <div>
+              <h1 className="lp-h1">{config.title}</h1>
+              <p className="lp-sub">{config.subtitle}</p>
+            </div>
 
-      <section className="lp-wrap" style={{ paddingTop: 14, paddingBottom: 36 }}>
-        <div className="lp-grid">
-          {/* Hero text (phone: first; desktop: top left) */}
-          <div className="lp-text">
-            <div style={{ fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: C.sageDark, fontWeight: 600 }}>{config.eyebrow}</div>
-            <h1 style={{ fontFamily: FONT_DISPLAY, fontSize: 'clamp(32px, 7vw, 48px)', lineHeight: 1.08, margin: '10px 0 12px', color: C.forest, textWrap: 'balance' as any }}>
-              {config.title}
-            </h1>
-            <p style={{ fontSize: 16.5, lineHeight: 1.6, color: C.bark, margin: 0, maxWidth: 520 }}>{config.subtitle}</p>
-          </div>
-
-          {/* Photo (phone: after the form; desktop: under the text) */}
-          <div className="lp-img">
-            <img
-              className="lp-hero-img"
-              src={config.heroImage}
-              alt={`${config.workshopName} at Uri Herbs Workshop`}
-              style={{ width: '100%', aspectRatio: '16/10', objectFit: 'cover', borderRadius: 22, display: 'block' }}
-            />
-          </div>
-
-          {/* Form or gift (phone: right after the headline; desktop: right column) */}
-          <div className="lp-form" style={{ background: C.white, borderRadius: 22, padding: '24px 20px', boxShadow: '0 10px 30px rgba(45,70,57,0.08)', border: `1px solid ${C.sand}` }}>
-            {(tracking.src || '').toLowerCase().startsWith('shop-cn') && <RedNoteBox />}
-            {status === 'done' ? (
-              <Gift
-                config={config}
-                bookHref={bookHref}
-                firstName={name.trim().split(/\s+/)[0]}
-                sentTo={sentTo}
-                gift={gift}
-                onFix={() => { setStatus('idle'); setConfirmEmail(false); setTimeout(() => document.getElementById('lp-email')?.focus(), 50); }}
-              />
-            ) : (
-              <form onSubmit={submit} noValidate>
-                <h2 style={{ fontFamily: FONT_DISPLAY, fontSize: 26, margin: '0 0 6px' }}>{config.giftTitle}</h2>
-                <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 18px', display: 'grid', gap: 8 }}>
-                  {config.giftPoints.map((p) => (
-                    <li key={p} style={{ display: 'flex', gap: 10, fontSize: 15, lineHeight: 1.45, color: C.bark }}>
-                      <span aria-hidden style={{ color: C.sage, fontWeight: 700 }}>✓</span>{p}
-                    </li>
-                  ))}
-                </ul>
-
-                <div style={{ display: 'grid', gap: 12 }}>
+            <div id="lp-card" className="lp-card" style={{ background: 'rgba(255,255,255,0.96)', borderRadius: 20, boxShadow: '0 14px 40px rgba(20,30,24,0.25)', scrollMarginTop: 16 }}>
+              {(tracking.src || '').toLowerCase().startsWith('shop-cn') && <RedNoteBox />}
+              {status === 'done' ? (
+                <Gift
+                  config={config}
+                  bookHref={bookHref}
+                  firstName={name.trim().split(/\s+/)[0]}
+                  sentTo={sentTo}
+                  gift={gift}
+                  onFix={() => { setStatus('idle'); setConfirmEmail(false); setTimeout(() => document.getElementById('lp-email')?.focus(), 50); }}
+                />
+              ) : (
+                <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 11 }}>
                   <Field label="Your name" id="lp-name">
                     <input id="lp-name" className="lp-input" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
                   </Field>
-                  <Field label="Email (we send the recipes here)" id="lp-email">
+                  <Field label="Email" id="lp-email">
                     <input id="lp-email" className="lp-input" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setConfirmEmail(false); }} />
                     {typoHint && (
                       <div style={{ fontSize: 13.5, marginTop: 6, color: C.bark }}>
@@ -170,16 +172,13 @@ export default function LeadLandingPage({ config }: { config: LandingPageConfig 
                       </div>
                     )}
                   </Field>
-                  <Field label="WhatsApp (optional)" id="lp-phone">
-                    <input id="lp-phone" className="lp-input" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-                  </Field>
-                  <Field label="Country (optional)" id="lp-country">
-                    <input id="lp-country" className="lp-input" autoComplete="country-name" value={country} onChange={(e) => setCountry(e.target.value)} />
+                  <Field label="WeChat ID (optional)" id="lp-wechat">
+                    <input id="lp-wechat" className="lp-input" autoComplete="off" autoCapitalize="off" value={wechat} onChange={(e) => setWechat(e.target.value)} />
                   </Field>
                   {/* Honeypot — hidden from people, bots fill it */}
                   <input type="text" tabIndex={-1} autoComplete="off" value={company} onChange={(e) => setCompany(e.target.value)} aria-hidden style={{ position: 'absolute', left: -9999, width: 1, height: 1, opacity: 0 }} />
 
-                  <label htmlFor="lp-consent" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13.5, lineHeight: 1.5, color: C.bark, cursor: 'pointer' }}>
+                  <label htmlFor="lp-consent" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13, lineHeight: 1.45, color: C.bark, cursor: 'pointer' }}>
                     <input id="lp-consent" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ width: 20, height: 20, marginTop: 1, accentColor: C.sageDark, flexShrink: 0 }} />
                     <span>{CONSENT_TEXT} <Link href="/privacy" style={{ color: C.sageDark }}>Privacy policy</Link></span>
                   </label>
@@ -188,53 +187,55 @@ export default function LeadLandingPage({ config }: { config: LandingPageConfig 
                     <div role="alert" style={{ background: '#FCEAE6', color: '#9A4F43', borderRadius: 10, padding: '10px 12px', fontSize: 14 }}>{error}</div>
                   )}
 
-                  <button type="submit" className="lp-btn" disabled={status === 'sending'} style={{ background: C.sageDark, color: C.white, opacity: status === 'sending' ? 0.7 : 1 }}>
-                    {status === 'sending' ? 'Sending…' : 'Send me the recipes'}
+                  <button type="submit" className="lp-btn" disabled={status === 'sending'} style={{ background: C.forest, color: C.white, opacity: status === 'sending' ? 0.7 : 1 }}>
+                    {status === 'sending' ? 'Sending…' : 'Get the recipes'}
                   </button>
-                </div>
-              </form>
-            )}
+                  <p style={{ margin: '0 auto', maxWidth: 250, fontSize: 13, lineHeight: 1.45, color: C.barkLight, textAlign: 'center' }}>
+                    Already signed up? Enter your email to open the recipes again.
+                  </p>
+                </form>
+              )}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Recipe teaser */}
-      <section style={{ background: C.white, borderTop: `1px solid ${C.sand}`, borderBottom: `1px solid ${C.sand}` }}>
-        <div className="lp-wrap" style={{ paddingTop: 36, paddingBottom: 36 }}>
-          <h2 style={{ fontFamily: FONT_DISPLAY, fontSize: 28, margin: '0 0 18px' }}>Inside the recipe book</h2>
-          <ol style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
-            {config.recipes.map((r, i) => (
-              <li key={r.name} style={{ background: C.parchment, borderRadius: 16, padding: '16px 16px' }}>
-                <div style={{ fontSize: 12, color: C.gold, fontWeight: 700, letterSpacing: 1 }}>RECIPE {String(i + 1).padStart(2, '0')}</div>
-                <div style={{ fontFamily: FONT_DISPLAY, fontSize: 20, fontWeight: 700, margin: '4px 0 2px' }}>{r.name}</div>
-                <div style={{ fontSize: 14, color: C.barkLight }}>{r.tagline}</div>
-              </li>
-            ))}
-          </ol>
+      {/* 2. Welcome video (9:16). Owner 2026-12-18: the "coming soon" placeholder is hidden;
+            the section shows again as soon as config.welcomeVideoId is set. */}
+      {(config.welcomeVideoId || SHOW_VIDEO_PLACEHOLDER) && (
+      <section className="lp-wrap" style={{ paddingTop: 36, paddingBottom: 8 }}>
+        <div style={{ maxWidth: 320, margin: '0 auto' }}>
+          {config.welcomeVideoId ? (
+            <YouTubeLite id={config.welcomeVideoId} title="Welcome to Uri Herbs Workshop" maxWidth={320} />
+          ) : (
+            <div style={{ aspectRatio: '9/16', borderRadius: 18, background: C.sageLight, border: `1px solid ${C.sand}`, display: 'grid', placeItems: 'center', textAlign: 'center', padding: 20, color: C.bark }}>
+              <div>
+                <div style={{ fontSize: 34 }} aria-hidden>🎬</div>
+                <div style={{ fontFamily: FONT_DISPLAY, fontSize: 20, fontWeight: 700, marginTop: 6, color: C.forest }}>A short welcome from Mali</div>
+                <div style={{ fontSize: 14, marginTop: 4 }}>Video coming soon</div>
+              </div>
+            </div>
+          )}
         </div>
       </section>
+      )}
 
-      {/* Workshop pitch */}
-      <section className="lp-wrap" style={{ paddingTop: 36, paddingBottom: 40 }}>
-        <div style={{ background: C.sageLight, borderRadius: 22, padding: '24px 22px', display: 'grid', gap: 10 }}>
-          <h2 style={{ fontFamily: FONT_DISPLAY, fontSize: 26, margin: 0 }}>Blend your own tea with us in Chiang Mai</h2>
-          <p style={{ margin: 0, fontSize: 15.5, lineHeight: 1.6, color: C.bark, maxWidth: 640 }}>
-            In our 1-hour {config.workshopName} workshop you taste fresh Thai herbal tea, learn what each herb brings, and mix two
-            bags of your own blend to take home. Small groups, hands-on, in the Old City.
-          </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 6 }}>
-            <Link href={bookHref} className="lp-btn" style={{ background: C.forest, color: C.white, width: 'auto' }}>Book a workshop</Link>
-            <Link href={config.workshopUrl} className="lp-btn" style={{ background: 'transparent', color: C.forest, border: `1.5px solid ${C.forest}`, width: 'auto' }}>About the workshop</Link>
-          </div>
-        </div>
+      {/* 3. Tiles */}
+      <section className="lp-wrap" style={{ paddingTop: 36, paddingBottom: 36, maxWidth: 560 }}>
+        <ul className="lp-tiles">
+          {config.tiles.map((t, i) => (
+            <li key={t} className="lp-tile">
+              <span aria-hidden style={{ fontSize: 22, color: C.sageDark }}>{TILE_ICONS[i] || '🌿'}</span>
+              <span>{t}</span>
+            </li>
+          ))}
+        </ul>
       </section>
 
-      <footer className="lp-wrap" style={{ paddingBottom: 36, fontSize: 13.5, color: C.barkLight, display: 'flex', flexWrap: 'wrap', gap: 14, justifyContent: 'center' }}>
-        <a href={MAPS_URL} target="_blank" rel="noopener noreferrer" style={{ color: C.sageDark }}>Find us on Google Maps</a>
-        <span aria-hidden>·</span>
-        <a href="https://www.instagram.com/uriherbsworkshop" target="_blank" rel="noopener noreferrer" style={{ color: C.sageDark }}>@uriherbsworkshop</a>
-        <span aria-hidden>·</span>
-        <Link href="/" style={{ color: C.sageDark }}>uriherbs.com</Link>
+      {/* 4. Footer */}
+      <footer className="lp-wrap" style={{ paddingBottom: 40, textAlign: 'center' }}>
+        <div style={{ fontFamily: FONT_DISPLAY, fontSize: 22, fontStyle: 'italic', color: C.sageDark }}>{config.footerLine}</div>
+        <Link href="/" style={{ display: 'inline-block', marginTop: 10, fontSize: 13, color: C.barkLight }}>uriherbs.com</Link>
       </footer>
     </main>
   );
@@ -243,7 +244,7 @@ export default function LeadLandingPage({ config }: { config: LandingPageConfig 
 function Field({ label, id, children }: { label: string; id: string; children: React.ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} style={{ display: 'block', fontSize: 13, fontWeight: 600, color: C.bark, marginBottom: 6 }}>{label}</label>
+      <label htmlFor={id} style={{ display: 'block', fontSize: 13, fontWeight: 600, color: C.bark, marginBottom: 5 }}>{label}</label>
       {children}
     </div>
   );

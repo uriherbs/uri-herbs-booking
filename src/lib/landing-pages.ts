@@ -73,6 +73,9 @@ export interface LandingPageConfig {
   recipes: Recipe[];
   recipesPageUrl: string;       // the page the email links to (PDF + videos)
   defaultSource: string;        // stored when the URL has no ?src=
+  welcomeVideoId: string | null; // 9:16 YouTube Short under the hero (id after /shorts/); null = "coming soon" spot
+  tiles: string[];              // small tiles under the video
+  footerLine: string;
 }
 
 // Our RedNote (Xiaohongshu) account — shown to Chinese guests (?src=shop-cn).
@@ -88,11 +91,10 @@ export const TEA_RECIPES: LandingPageConfig = {
   workshopName: 'Herbal Tea Blending',
   workshopUrl: '/workshops/tea-blending',
   bookUrl: '/book',
-  heroImage: '/workshop-tea-blending.jpg',
+  heroImage: '/tea-recipes/hero.webp', // owner's photo 2026-12-18; hero.jpg is the share-preview copy
   eyebrow: 'Free recipe book · Uri Herbs Workshop, Chiang Mai',
-  title: '13 Thai herbal teas you can make at home',
-  subtitle:
-    'The 13 blends we brew in our tea workshop, each with a fresh-herb and a tea-bag version. Leave your email and we send you the recipe book, plus a discount for your own blending session in Chiang Mai.',
+  title: '13 Thai Herbal Teas from Our Chiang Mai Workshop',
+  subtitle: 'Free recipes, the same ones we brew with our guests.',
   giftTitle: 'What you get',
   giftPoints: [
     '13 Thai herbal tea recipes from our workshop (printable PDF)',
@@ -142,6 +144,9 @@ export const TEA_RECIPES: LandingPageConfig = {
     { name: "Siam Floral Whisper", tagline: "Thai flowers to cool the body and soothe the heart", videoFresh: "mZiGHsV1jPs", videoTeaBag: "Q5ckwAVv9yM" },
   ],
   recipesPageUrl: RECIPES_PAGE_PATH,
+  welcomeVideoId: null,
+  tiles: ['13 recipes', 'Fresh & dried versions', 'How-to videos'],
+  footerLine: 'Nature provides. You create.',
 };
 
 export const LANDING_PAGES: Record<string, LandingPageConfig> = {
