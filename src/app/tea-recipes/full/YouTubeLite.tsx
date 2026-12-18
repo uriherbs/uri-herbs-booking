@@ -34,6 +34,8 @@ export default function YouTubeLite({ id, title, maxWidth = 360 }: { id: string;
         src={thumb}
         onError={() => setThumb(`https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`)}
         alt=""
+        loading="lazy"
+        decoding="async"
         style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
       />
       <span aria-hidden style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
