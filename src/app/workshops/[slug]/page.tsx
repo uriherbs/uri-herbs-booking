@@ -228,6 +228,13 @@ export default async function WorkshopPage({ params }: { params: { slug: string 
           </p>
         )}
 
+        {w.slug === 'tea-blending' && (
+          <p style={{ margin: '18px auto 0', textAlign: 'center', fontFamily: FONT_BODY, fontSize: 14.5, color: C.barkLight }}>
+            Want a taste first?{' '}
+            <Link href="/tea-recipes?src=tea-workshop-page" style={{ color: C.sageDark, fontWeight: 700 }}>Get 13 of our recipes free.</Link>
+          </p>
+        )}
+
         {w.content_blocks.length > 0 && (
           <div style={{ marginTop: 56 }}>
             {w.content_blocks.map((b, i) => (
